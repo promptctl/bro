@@ -5,6 +5,7 @@ python3 runs it from wherever the skill was installed."""
 import argparse
 import itertools
 import os
+import shutil
 import re
 from html.parser import HTMLParser
 from pathlib import Path
@@ -46,7 +47,7 @@ class _Landmarks(HTMLParser):
             self.body_end = self._offset()
         if tag == "script" and self._block_start is not None:
             end = self._page.index(">", self._offset()) + 1
-            self.blocks.append((self._block_start, end + self._page.startswith("\n", end)))
+            self.blocks.append((self._block_start, re.compile(r"(\r?\n)?").match(self._page, end).end()))
             self._block_start = None
 
 
@@ -57,7 +58,9 @@ def inline(page: str, script: str) -> str:
     for start, end in reversed(_Landmarks(page).blocks):
         page = page[:start] + page[end:]
     at = _Landmarks(page).body_end
-    result = page[:at] + f"{TAG}\n{script}</script>\n" + page[at:]
+    newline = "\r\n" if "\r\n" in page else "\n"  # the page's own line ending
+    block = f"{TAG}\n{script}</script>\n".replace("\n", newline)
+    result = page[:at] + block + page[at:]
     copies = len(_Landmarks(result).blocks)
     if copies != 1:
         raise ValueError(f"the page would hold {copies} copies of the toolkit instead of one")
@@ -87,10 +90,15 @@ def main() -> None:
         updated = inline(f.read(), script)
     # [LAW:no-silent-failure] the page is replaced only by a finished result, in one step: a refusal or a crash part
     # way through leaves it as it was
-    staged = page.with_name(f".{page.name}.draw")
-    with open(staged, "w", encoding="utf-8", newline="") as f:
-        f.write(updated)
-    os.replace(staged, page)
+    target = page.resolve()  # through a symlink, the file it points at
+    staged = target.with_name(f".{target.name}.draw")
+    try:
+        with open(staged, "w", encoding="utf-8", newline="") as f:
+            f.write(updated)
+        shutil.copymode(target, staged)
+        os.replace(staged, target)
+    finally:
+        staged.unlink(missing_ok=True)
     print(page.resolve())
 
 

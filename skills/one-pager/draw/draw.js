@@ -15,7 +15,7 @@
 //   <g data-fit="12"> <rect/> ...contents... </g>
 //     Sizes the group's rect to wrap the rest of the group, with the given padding (default 10).
 //
-//   After each draw the document receives a `bro-draw` event.
+//   After each draw the document receives a `bro-draw` event. Changes made while handling it do not start another draw.
 (() => {
   const SVG = "http://www.w3.org/2000/svg";
   const GAP = 6; // space between an arrow's end and the element it touches
@@ -441,6 +441,7 @@ svg { position: absolute; left: 0; top: 0; overflow: visible; }
   // or why it cannot be fitted. A child's box is carried through its own transform into the group's coordinates; a
   // child with no geometry (an empty group, say) has no box to wrap.
   function parseFit(g) {
+    if (!(g instanceof SVGGElement)) return { kind: "broken", problem: "data-fit works on an SVG <g>, and this one is not inside an <svg>" };
     if (!g.checkVisibility()) return { kind: "hidden" }; // display: none on the group or above it
     const rect = g.querySelector(":scope > rect");
     const pad = g.dataset.fit.trim() === "" ? 10 : Number(g.dataset.fit);
@@ -459,19 +460,22 @@ svg { position: absolute; left: 0; top: 0; overflow: visible; }
     return problems.length ? { kind: "broken", problem: problems.join("; ") } : { kind: "fit", rect, pad, corners: boxes.flat() };
   }
 
+  // Shows why a group was not fitted, inside it: as SVG text in an SVG group, as a span anywhere else.
+  function fitBroken(g, problem) {
+    const note = g instanceof SVGElement ? document.createElementNS(SVG, "text") : document.createElement("span");
+    note.setAttribute("class", FIT_ERROR);
+    note.setAttribute("y", "12");
+    note.textContent = `data-fit: ${problem}`;
+    g.append(note);
+    console.error(`data-fit: ${problem}`, g);
+  }
+
   function fit(g) {
     g.querySelector(`:scope > .${FIT_ERROR}`)?.remove();
     const spec = parseFit(g);
     ({
       hidden: () => {},
-      broken: () => {
-        const text = document.createElementNS(SVG, "text");
-        text.setAttribute("class", FIT_ERROR);
-        text.setAttribute("y", "12");
-        text.textContent = `data-fit: ${spec.problem}`;
-        g.append(text);
-        console.error(`data-fit: ${spec.problem}`, g);
-      },
+      broken: () => fitBroken(g, spec.problem),
       fit: () => {
         const xs = spec.corners.map((p) => p.x), ys = spec.corners.map((p) => p.y);
         spec.rect.setAttribute("x", Math.min(...xs) - spec.pad);
@@ -487,36 +491,51 @@ svg { position: absolute; left: 0; top: 0; overflow: visible; }
   // labels, its label of their labels and lines - so every label and line pair has been kept apart by whichever of the
   // two came second.
   function draw() {
-    [...document.querySelectorAll("g[data-fit]")].reverse().forEach(fit);
+    for (const g of [...document.querySelectorAll("g[data-fit]")].reverse()) guarded(() => fit(g), (problem) => fitBroken(g, problem));
     const elements = survey();
     const placed = []; // client boxes of the labels drawn so far
     const lines = []; // client polylines of the lines drawn so far
     for (const arrow of document.querySelectorAll("x-arrow")) {
-      // [LAW:no-silent-failure] an arrow whose planning throws is shown broken with the error, and the rest still draw
       const parts = partsOf.get(arrow);
-      const p = (() => {
-        try {
-          return plan(parts, elements, placed);
-        } catch (error) {
-          return { kind: "broken", parts, problem: `drawing failed: ${error.message}` };
-        }
-      })();
-      DRAWERS[p.kind](p, elements, lines, placed);
+      guarded(() => {
+        const p = plan(parts, elements, placed);
+        DRAWERS[p.kind](p, elements, lines, placed);
+      }, (problem) => drawBroken({ parts, problem }));
     }
-    watch.takeRecords(); // the draw's own changes to the page are not changes to redraw for
-    document.dispatchEvent(new Event("bro-draw"));
+  }
+
+  // [LAW:no-silent-failure] one unit of a draw - fitting one group, drawing one arrow - that throws is shown broken, with
+  // the error, where it is; the rest of the draw goes on.
+  function guarded(work, broken) {
+    try {
+      work();
+    } catch (error) {
+      broken(`drawing failed: ${error.message}`);
+    }
   }
 
   // [LAW:no-ambient-temporal-coupling] every draw runs in one scheduled frame, and every change an arrow depends on asks
   // for one: the document changing (elements, attributes, text), the viewport resizing, the page, an image or a font
   // loading.
+  // The observer is off for the whole draw, its bro-draw event included, so nothing a draw writes - nor anything a
+  // listener writes in reply - can ask for another draw, whether the draw finishes or throws.
+  const WATCHED = { subtree: true, childList: true, attributes: true, characterData: true };
+  const watch = new MutationObserver(redraw);
+  function drawUnwatched() {
+    watch.disconnect();
+    try {
+      draw();
+      document.dispatchEvent(new Event("bro-draw"));
+    } finally {
+      watch.observe(document, WATCHED);
+    }
+  }
   let pending = 0;
   function redraw() {
     cancelAnimationFrame(pending);
-    pending = requestAnimationFrame(draw);
+    pending = requestAnimationFrame(drawUnwatched);
   }
-  const watch = new MutationObserver(redraw);
-  watch.observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
+  watch.observe(document, WATCHED);
   customElements.define("x-arrow", XArrow);
   addEventListener("resize", redraw);
   addEventListener("load", redraw);

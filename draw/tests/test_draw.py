@@ -80,7 +80,8 @@ def test_draw_changes_nothing_in_the_page_but_the_toolkit_block(tmp_path):
     page.write_bytes(b"<html>\r\n<body>\r\n<p>x</p>\r\n</body>\r\n</html>\r\n")
     subprocess.run([sys.executable, str(DRAW), str(page)], check=True, capture_output=True)
     written = page.read_bytes().decode()
-    assert re.sub(r'<script id="bro-draw">.*?</script>\n', "", written, flags=re.S) == "<html>\r\n<body>\r\n<p>x</p>\r\n</body>\r\n</html>\r\n"
+    assert re.sub(r'<script id="bro-draw">.*?</script>\r\n', "", written, flags=re.S) == "<html>\r\n<body>\r\n<p>x</p>\r\n</body>\r\n</html>\r\n"
+    assert "\n" not in written.replace("\r\n", "")  # the block takes the page's line ending too
 
 
 def test_help_is_the_toolkit_header():
@@ -421,6 +422,20 @@ def test_an_empty_element_with_nothing_drawn_is_not_in_the_way(show):
     spacer = '<div style="position: absolute; left: 240px; top: 200px; width: 60px; height: 60px"></div>'
     r = show(A_AND_B + spacer + '<x-arrow id="x" from="#a" to="#b"></x-arrow>', settled('view("x")'))
     assert r["line"][20][1] == pytest.approx(230, abs=0.5) and r["crossing"] == "0"
+
+
+def test_a_draw_settles_when_a_bro_draw_listener_writes_to_the_page(show):
+    listener = "document.addEventListener('bro-draw', () => { document.getElementById('status').textContent = 'arrows drawn'; });"
+    r = show(A_AND_B + '<p id="status"></p><x-arrow id="x" from="#a" to="#b"></x-arrow>', listener + "idle().then(() => report(view('x')));")
+    assert r["d"] and not r["broken"]
+
+
+def test_a_data_fit_group_outside_svg_is_reported_and_the_arrows_still_draw(show):
+    stray = '<g id="stray" data-fit><rect></rect>oops</g>'
+    r = show(FITS + stray + A_AND_B + '<x-arrow id="x" from="#a" to="#b"></x-arrow>',
+             "idle().then(() => report({ x: view('x'), stray: document.querySelector('#stray .x-fit-error')?.textContent ?? null }));")
+    assert r["x"]["d"] and not r["x"]["broken"]
+    assert "not inside an <svg>" in r["stray"]
 
 
 def test_a_label_of_only_whitespace_shows_no_label(show):
