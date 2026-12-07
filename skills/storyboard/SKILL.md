@@ -3,7 +3,6 @@ name: storyboard
 description: >-
   Show an end-to-end user and system flow in HTML using cropped UI snippets,
   automated steps in between, and minimal words.
-disable-model-invocation: true
 ---
 
 Use HTML to show the full end-to-end lifecycle of what we're discussing: where the user starts, what they see and input, what happens automatically in between, any key branches, and where things end up.

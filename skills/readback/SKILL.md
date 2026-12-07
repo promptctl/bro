@@ -1,7 +1,6 @@
 ---
 name: readback
-description: Clearly restate a human's request so they can confirm alignment before work begins. Use when the human explicitly invokes /readback or $readback after a long, dictated, unclear, or complex prompt; never invoke automatically.
-disable-model-invocation: true
+description: Clearly restate a human's request so they can confirm alignment before work begins. Use after a long, dictated, unclear, or complex prompt, or when the human invokes /readback or $readback.
 ---
 
 # Readback
