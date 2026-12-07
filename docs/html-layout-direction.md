@@ -20,8 +20,9 @@ composition to the agent.
   columns and grids. The agent draws freely, and the toolkit removes the fiddly arithmetic.
 - **The skills stay as minimal as they are.** Their few lines of guidance are why they work well.
   A skill gains, at most, a sentence or two on how to use the toolkit.
-- **The skills run in other projects.** Anything the toolkit needs at run time is reached through
-  the installed plugin's folder, never the current directory.
+- **The skills run in other projects.** Each skill carries what the toolkit needs at run time in its own
+  folder and reaches it from there, never from the current directory. `npx skills add` installs a skill's folder
+  alone and skips symlinks that leave it, so a shared folder beside the skills is not there after that install.
 
 ## Where we are
 
@@ -30,7 +31,7 @@ composition to the agent.
    of their lines, and arrow ends that only roughly meet their boxes.
 2. The toolkit (`draw/`) answers those misses with two primitives the agent can use anywhere in its own page.
    `<x-arrow from to>` draws an arrow edge to edge between any two elements and puts its label in free space beside the
-   line. `<g data-fit>` sizes an SVG rect to its contents. `draw page.html` inlines the toolkit, so the page stays one file.
+   line. `<g data-fit>` sizes an SVG rect to its contents. `draw.py page.html` inlines the toolkit, so the page stays one file.
    The skills gain two sentences saying how.
 3. First trial (`docs/trial/toolkit/`): with the changed skills, fresh agents redrew the two corpus pages that had the
    most hand-placed geometry. They kept their own designs and used the toolkit on their own (37 and 19 arrows), and

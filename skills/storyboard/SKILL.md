@@ -16,4 +16,4 @@ Show it with big pictures and little words, without withholding key details:
 - Match the product's actual look if we're in a codebase; otherwise pick a visual direction and layout that fit the subject. Use your own taste and avoid lazy design.
 - Keep words terse and jargon-free—let the visuals carry the flow.
 
-`<x-arrow from="#a" to="#b">label</x-arrow>` draws an arrow between two elements, edge to edge, with its label beside the line, and `<g data-fit>` sizes an SVG group's rect to its contents. `uv run --project "${CLAUDE_SKILL_DIR}/../../draw" draw <page.html>` inlines them into the page; its `--help` lists the options.
+`<x-arrow from="#a" to="#b">label</x-arrow>` draws an arrow between two elements, edge to edge, with its label beside the line, and `<g data-fit>` sizes an SVG group's rect to its contents. `python3 <this skill's folder>/draw/draw.py <page.html>` inlines them into the page; its `--help` lists the options.
