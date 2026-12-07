@@ -514,9 +514,9 @@ svg { position: absolute; left: 0; top: 0; overflow: visible; }
     }
   }
 
-  // [LAW:no-ambient-temporal-coupling] every draw runs in one scheduled frame, and every change an arrow depends on asks
-  // for one: the document changing (elements, attributes, text), the viewport resizing, the page, an image or a font
-  // loading.
+  // [LAW:no-ambient-temporal-coupling] every draw runs in one scheduled frame, asked for by the changes a page makes to
+  // its document (elements, attributes, text), by the viewport or the root resizing, and by the page, an image or a font
+  // loading. Movement through CSS alone (hover, transitions, animations) and scrolling inside a container do not ask.
   // The observer is off for the whole draw, its bro-draw event included, so nothing a draw writes - nor anything a
   // listener writes in reply - can ask for another draw, whether the draw finishes or throws.
   const WATCHED = { subtree: true, childList: true, attributes: true, characterData: true };
