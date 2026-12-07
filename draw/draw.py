@@ -14,28 +14,34 @@ TAG = '<script id="bro-draw">'
 
 class _Landmarks(HTMLParser):
     """Where the page's earlier toolkit blocks and its closing </body> tag sit, found by parsing the page as HTML, so a
-    '</body>' or a toolkit tag written inside a script, a comment or an attribute is not mistaken for the real one."""
+    '</body>' or a toolkit tag written inside a script, a comment, an attribute or a <template> is not mistaken for the
+    real one. A toolkit block with no end tag is refused: the browser would read everything after it as script."""
 
     def __init__(self, page: str):
         super().__init__(convert_charrefs=False)
         self._page = page
         self._line_starts = [0] + [m.end() for m in re.finditer("\n", page)]
         self._block_start = None
+        self._templates = 0  # how many <template> elements the parser is inside; their contents are inert
         self.blocks = []  # (start, end) offsets of each earlier toolkit block, with the newline after it
         self.body_end = len(page)  # the last </body>, or the end of a page that has none
         self.feed(page)
         self.close()
+        if self._block_start is not None:
+            raise ValueError(f"the page has a {TAG} with no </script> after it")
 
     def _offset(self) -> int:
         line, column = self.getpos()
         return self._line_starts[line - 1] + column
 
     def handle_starttag(self, tag, attrs):
+        self._templates += tag == "template"
         if tag == "script" and ("id", "bro-draw") in attrs:
             self._block_start = self._offset()
 
     def handle_endtag(self, tag):
-        if tag == "body":
+        self._templates = max(0, self._templates - (tag == "template"))
+        if tag == "body" and self._templates == 0:
             self.body_end = self._offset()
         if tag == "script" and self._block_start is not None:
             end = self._page.index(">", self._offset()) + 1
@@ -50,7 +56,11 @@ def inline(page: str, script: str) -> str:
     for start, end in reversed(_Landmarks(page).blocks):
         page = page[:start] + page[end:]
     at = _Landmarks(page).body_end
-    return page[:at] + f"{TAG}\n{script}</script>\n" + page[at:]
+    result = page[:at] + f"{TAG}\n{script}</script>\n" + page[at:]
+    copies = len(_Landmarks(result).blocks)
+    if copies != 1:
+        raise ValueError(f"the page would hold {copies} copies of the toolkit instead of one")
+    return result
 
 
 def usage(script: str) -> str:
@@ -71,7 +81,11 @@ def main() -> None:
     )
     parser.add_argument("page", type=Path, help="the HTML page to update")
     page = parser.parse_args().page
-    page.write_text(inline(page.read_text(encoding="utf-8"), script), encoding="utf-8")
+    # newline="" keeps the page's own line endings, so the toolkit block is the only change
+    with open(page, encoding="utf-8", newline="") as f:
+        text = f.read()
+    with open(page, "w", encoding="utf-8", newline="") as f:
+        f.write(inline(text, script))
     print(page.resolve())
 
 

@@ -3,6 +3,9 @@
 only the skill's folder and skips symlinks that leave it), so each skill carries a copy in its own draw/ folder.
 This folder is the source; run this after changing draw.js or draw.py."""
 
+# [LAW:one-source-of-truth] the copies under skills/*/draw/ are derived from this folder and synchronised by this
+# script; tests/test_draw.py fails while a copy differs or a skill's draw/ folder and its SKILL.md disagree.
+
 import shutil
 from pathlib import Path
 
@@ -18,6 +21,8 @@ def users() -> list:
 
 
 def main() -> None:
+    if not users():
+        raise SystemExit(f"no SKILL.md under {SKILLS} runs {COMMAND}; nothing to vendor")
     for skill in users():
         (skill / "draw").mkdir(exist_ok=True)
         for name in FILES:

@@ -1,3 +1,4 @@
+import itertools
 import json
 import os
 import re
@@ -20,6 +21,9 @@ CHROME = next(
 DRAW = Path(__file__).resolve().parents[1] / "draw.py"
 
 
+# ---- draw.py: putting the toolkit into a page ----
+
+
 def test_inline_puts_one_copy_before_body_end_and_replaces_an_old_one():
     once = inline("<html><body><p>hi</p></body></html>", "OLD")
     twice = inline(once, "NEW")
@@ -32,14 +36,19 @@ def test_inline_appends_when_there_is_no_body_end():
     assert inline("<p>fragment</p>", "JS").endswith('<script id="bro-draw">\nJS</script>\n')
 
 
-def test_inline_goes_before_the_real_body_end_not_one_in_a_comment_or_script():
-    page = '<html><body><script>const s = "</body>";</script><p>x</p></body></html>\n<!-- old </body> -->'
+def test_inline_goes_before_the_real_body_end_not_one_in_a_comment_script_or_template():
+    page = '<html><body><script>const s = "</body>";</script><template></body></template><p>x</p></body></html>\n<!-- </body> -->'
     assert inline(page, "JS") == page.replace("<p>x</p></body>", '<p>x</p><script id="bro-draw">\nJS</script>\n</body>')
 
 
 def test_inline_leaves_alone_a_page_script_that_mentions_the_toolkit_tag():
     page = f"<html><body><script>const tag = '{TAG}';</script><p>x</p></body></html>"
     assert "const tag = '" + TAG + "';</script><p>x</p>" in inline(page, "JS")
+
+
+def test_inline_refuses_a_page_whose_old_toolkit_block_never_ends():
+    with pytest.raises(ValueError, match="no </script>"):
+        inline(f"<html><body>{TAG}old\n</body></html>", "JS")
 
 
 def test_inline_refuses_a_script_that_would_end_its_own_element():
@@ -51,6 +60,14 @@ def test_the_toolkit_cannot_end_its_own_script_element():
     assert "</script" not in TOOLKIT.read_text().lower()
 
 
+def test_draw_changes_nothing_in_the_page_but_the_toolkit_block(tmp_path):
+    page = tmp_path / "page.html"
+    page.write_bytes(b"<html>\r\n<body>\r\n<p>x</p>\r\n</body>\r\n</html>\r\n")
+    subprocess.run([sys.executable, str(DRAW), str(page)], check=True, capture_output=True)
+    written = page.read_bytes().decode()
+    assert re.sub(r'<script id="bro-draw">.*?</script>\n', "", written, flags=re.S) == "<html>\r\n<body>\r\n<p>x</p>\r\n</body>\r\n</html>\r\n"
+
+
 def test_help_is_the_toolkit_header():
     shown = subprocess.run([sys.executable, str(DRAW), "--help"], capture_output=True, text=True, check=True).stdout
     assert '<x-arrow from="#a" to="#b">label</x-arrow>' in shown
@@ -58,8 +75,15 @@ def test_help_is_the_toolkit_header():
     assert "//" not in shown and "(() =>" not in shown
 
 
-def test_every_skill_that_runs_draw_carries_the_current_toolkit():
+# ---- the vendored copies the skills carry ----
+
+
+def test_the_skills_with_a_draw_folder_are_the_skills_that_run_it():
     assert vendor.users(), "no skill runs draw"
+    assert sorted(d.parent for d in vendor.SKILLS.glob("*/draw")) == vendor.users()
+
+
+def test_every_skill_that_runs_draw_carries_the_current_toolkit():
     for skill in vendor.users():
         for name in vendor.FILES:
             copy = skill / "draw" / name
@@ -78,121 +102,70 @@ def test_a_skill_folder_installed_on_its_own_can_inline_a_page(tmp_path):
     assert page.read_text().count(TAG) == 1
 
 
-FIXTURE = r"""<!doctype html><html><head><style>
+# ---- draw.js in a browser ----
+
+# Every page has a #stage that positioned boxes and arrows sit in, and these helpers: `drawn()` resolves after the
+# toolkit's next draw (it announces each with a `bro-draw` event); `idle()` resolves once the page has loaded, the
+# toolkit has drawn, and two frames have passed with no further draw, so the next draw can only come from a change the
+# test makes; `report(data)` hands data back to the test; `at(sel)` is an element's box and `view(id)` what an arrow
+# drew, both in #stage coordinates.
+PAGE = r"""<!doctype html><html><head><style>
   body { margin: 0; font: 16px sans-serif; background: #fafafa; }
-  #stage { position: relative; width: 700px; height: 1760px; margin: 40px; }
+  #stage { position: relative; width: 700px; height: 600px; margin: 40px; }
   .box { position: absolute; width: 100px; height: 60px; border: 1px solid #333; box-sizing: border-box; }
-  #a { left: 20px; top: 200px; } #b { left: 420px; top: 200px; }
-  #c { left: 250px; top: 20px; width: 60px; height: 60px; border-radius: 50%; }
-  #e { left: 20px; top: 110px; } #f { left: 420px; top: 110px; }
-  #blocker { position: absolute; left: 240px; top: 112px; width: 60px; height: 20px; background: #ddd; }
-  #h { left: 20px; top: 320px; height: 40px; } #i { left: 200px; top: 320px; height: 40px; }
-  #j { left: 20px; top: 420px; height: 40px; } #k { left: 420px; top: 420px; height: 40px; }
-  #wall { position: absolute; left: 250px; top: 405px; width: 40px; height: 70px; background: #ccc; }
-  #q1 { left: 230px; top: 520px; width: 60px; height: 30px; } #q2 { left: 230px; top: 700px; width: 60px; height: 30px; }
-  #p1 { left: 20px; top: 600px; width: 80px; height: 40px; } #p2 { left: 440px; top: 600px; width: 80px; height: 40px; }
-  #r { left: 420px; top: 780px; width: 100px; height: 100px; border-radius: 30px; }
-  #s { left: 300px; top: 960px; width: 40px; height: 40px; }
-  #x { left: 20px; top: 1200px; height: 40px; width: 60px; } #y { left: 600px; top: 1200px; height: 40px; width: 60px; }
-  #tall { position: absolute; left: 320px; top: 1010px; width: 30px; height: 430px; background: #ccc; }
-  #scaled { position: absolute; left: 0; top: 1460px; width: 600px; height: 120px; transform: scale(0.5); transform-origin: 0 0; }
-  #m1 { left: 20px; top: 1640px; } #m2 { left: 300px; top: 1640px; }
-  #ghost { display: none; }
-</style></head><body>
-<div id="stage">
-  <div class="box" id="a">A</div><div class="box" id="b">B</div><div class="box" id="c">C</div>
-  <div class="box" id="e">E</div><div class="box" id="f">F</div><div id="blocker"></div>
-  <div class="box" id="h">H</div><div class="box" id="i">I</div>
-  <div class="box" id="j">J</div><div class="box" id="k">K</div><div id="wall"></div>
-  <div class="box" id="q1"></div><div class="box" id="q2"></div><div class="box" id="p1"></div><div class="box" id="p2"></div>
-  <div class="box" id="r"></div><div class="box" id="s"></div>
-  <div class="box" id="x"></div><div class="box" id="y"></div><div id="tall"></div>
-  <div class="box" id="m1"></div><div class="box" id="m2"></div><div class="box" id="ghost"></div>
-  <div id="scaled">
-    <div class="box" id="sa" style="left: 0; top: 0"></div><div class="box" id="sb" style="left: 400px; top: 0"></div>
-    <x-arrow id="shrunk" from="#sa" to="#sb"></x-arrow>
-  </div>
-  <x-arrow id="straight" from="#a" to="#b">goes to</x-arrow>
-  <x-arrow id="round" from="#a" to="#c"></x-arrow>
-  <x-arrow id="bent" from="#a" to="#b" bend="60" heads="both"></x-arrow>
-  <x-arrow id="lost" from="#missing" to="#b"></x-arrow>
-  <x-arrow id="crowded" from="#e" to="#f">moved below</x-arrow>
-  <x-arrow id="narrow" from="#h" to="#i">a label much longer than the gap it labels</x-arrow>
-  <x-arrow id="detour" from="#j" to="#k"></x-arrow>
-  <x-arrow id="preferred" from="#j" to="#k" bend="5" heads="none"></x-arrow>
-  <x-arrow id="across" from="#p1" to="#p2">p</x-arrow>
-  <x-arrow id="down" from="#q1" to="#q2">q</x-arrow>
-  <x-arrow id="corner" from="#s" to="#r"></x-arrow>
-  <x-arrow id="walled" from="#x" to="#y"></x-arrow>
-  <x-arrow id="follow" from="#m1" to="#m2"></x-arrow>
-  <x-arrow id="waiting" from="#a" to="#late">kept label</x-arrow>
-  <x-arrow id="self" from="#a" to="#a"></x-arrow>
-  <x-arrow id="unrendered" from="#a" to="#ghost"></x-arrow>
-  <x-arrow id="badheads" from="#a" to="#b" heads="up"></x-arrow>
-  <x-arrow id="emptybend" from="#a" to="#b" bend=""></x-arrow>
-  <x-arrow id="infbend" from="#a" to="#b" bend="Infinity"></x-arrow>
-  <x-arrow id="noto" from="#a"></x-arrow>
-  <svg width="300" height="120" style="position:absolute; left:0; top:0">
-    <g id="fitted" data-fit="8"><rect fill="none" stroke="black"/><text x="40" y="60">a longer label than any fixed box</text></g>
-    <g id="badfit" data-fit="12px"><rect fill="none" stroke="black"/><text x="10" y="100">t</text></g>
-  </svg>
-</div>
-<script>
-function report() {
-  const stage = document.getElementById("stage").getBoundingClientRect();
-  const client = (sel) => { const r = document.querySelector(sel).getBoundingClientRect();
-    return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }; };
-  const box = (sel) => { const r = client(sel);
-    return { left: r.left - stage.left, top: r.top - stage.top, right: r.right - stage.left, bottom: r.bottom - stage.top }; };
-  const path = (id) => document.querySelector(`#${id} svg path`);
-  const ends = (id) => { const p = path(id), n = p.getTotalLength();
-    const s = p.getPointAtLength(0), e = p.getPointAtLength(n), m = p.getPointAtLength(n / 2);
-    return { start: [s.x, s.y], end: [e.x, e.y], mid: [m.x, m.y] }; };
-  const tip = (id) => { const d = document.querySelector(`#${id} svg path + path`).getAttribute("d");
-    const tips = [...d.matchAll(/M([-\d.e]+),([-\d.e]+)/g)].map((m) => [Number(m[1]), Number(m[2])]);
-    return { heads: tips.length, first: tips[0], tips }; };
-  const samples = (id) => { const p = path(id), n = p.getTotalLength();
-    return Array.from({ length: 41 }, (_, i) => { const q = p.getPointAtLength((n * i) / 40); return [q.x, q.y]; }); };
-  const onScreen = (id) => { const p = path(id), m = p.getScreenCTM(), s = p.getPointAtLength(0).matrixTransform(m);
-    const t = new DOMPoint(...tip(id).first).matrixTransform(m); return { start: [s.x, s.y], tip: [t.x, t.y] }; };
-  const state = (id) => { const el = document.getElementById(id);
-    return { broken: el.classList.contains("x-arrow-broken"), text: el.textContent, d: path(id).getAttribute("d"),
-      label: el.querySelector(".x-arrow-label").textContent, crossing: el.dataset.crossing ?? null }; };
-  const text = document.querySelector("#fitted text").getBBox(), rect = document.querySelector("#fitted rect").getBBox();
-  console.log("report " + JSON.stringify({
-    a: box("#a"), b: box("#b"), c: box("#c"),
-    straight: { ...ends("straight"), tip: tip("straight"), label: box("#straight .x-arrow-label") },
-    round: { tip: tip("round") },
-    crowded: { label: box("#crowded .x-arrow-label"), blocker: box("#blocker") },
-    narrow: { label: box("#narrow .x-arrow-label"), h: box("#h"), i: box("#i") },
-    wall: box("#wall"), detour: samples("detour"), preferred: samples("preferred"), preferredTip: tip("preferred"),
-    bent: { ...ends("bent"), tip: tip("bent") },
-    lost: state("lost"),
-    fit: { text: [text.x, text.y, text.width, text.height], rect: [rect.x, rect.y, rect.width, rect.height] },
-    badfit: { width: document.querySelector("#badfit rect").getAttribute("width"),
-      error: document.querySelector("#badfit .x-fit-error")?.textContent ?? null },
-    across: { label: box("#across .x-arrow-label"), line: samples("across") },
-    down: { label: box("#down .x-arrow-label"), line: samples("down") },
-    corner: { tip: tip("corner"), r: box("#r") },
-    walled: state("walled"), detourState: state("detour"),
-    follow: { tip: tip("follow"), m2: box("#m2") },
-    waiting: state("waiting"), added: { ...state("added"), heads: tip("added").heads },
-    shrunk: { ...onScreen("shrunk"), sa: client("#sa"), sb: client("#sb") },
-    broken: Object.fromEntries(["self", "unrendered", "badheads", "emptybend", "infbend", "noto"].map((id) => [id, state(id)])),
-  }));
-}
-// After the first draw, change the page the way a page script might, then report once a draw has run over the changed
-// page: that draw builds the added arrow's parts, and the observer hears about it once the whole draw has finished.
-addEventListener("load", () => requestAnimationFrame(() => {
-  document.getElementById("stage").insertAdjacentHTML("beforeend",
-    '<div class="box" id="late" style="left: 600px; top: 20px"></div><x-arrow id="added" from="#e" to="#f"></x-arrow>');
-  document.getElementById("m2").style.left = "500px";
-  new MutationObserver((_, seen) => { seen.disconnect(); report(); }).observe(document.getElementById("added"), { childList: true });
-  dispatchEvent(new Event("resize"));
-}));
-</script>
-</body></html>
-"""
+</style><script>
+const waiting = [];
+document.addEventListener("bro-draw", () => waiting.splice(0).forEach((go) => go()));
+const drawn = () => new Promise((go) => waiting.push(go));
+const frame = () => new Promise((go) => requestAnimationFrame(go));
+const loaded = () => new Promise((go) => (document.readyState === "complete" ? go() : addEventListener("load", go, { once: true })));
+const idle = async () => {
+  await loaded();
+  await drawn();
+  for (let drew = true; drew;) {
+    drew = false;
+    const mark = () => { drew = true; };
+    document.addEventListener("bro-draw", mark);
+    await frame();
+    await frame();
+    document.removeEventListener("bro-draw", mark);
+  }
+};
+const report = (data) => console.log("report " + JSON.stringify(data));
+const fromStage = (x, y) => { const s = document.getElementById("stage").getBoundingClientRect(); return [x - s.left, y - s.top]; };
+const boxOf = (r) => { const [left, top] = fromStage(r.left, r.top), [right, bottom] = fromStage(r.right, r.bottom); return { left, top, right, bottom }; };
+const at = (sel) => boxOf(document.querySelector(sel).getBoundingClientRect());
+const view = (id) => {
+  const el = document.getElementById(id), root = el.shadowRoot;
+  const [line, heads] = root.querySelectorAll("path");
+  const toStage = (x, y) => { const p = new DOMPoint(x, y).matrixTransform(line.getScreenCTM()); return fromStage(p.x, p.y); };
+  const d = line.getAttribute("d") ?? "", n = d ? line.getTotalLength() : 0;
+  const along = (f) => { const p = line.getPointAtLength(n * f); return toStage(p.x, p.y); };
+  const label = root.querySelector(".label"), error = root.querySelector(".error");
+  return {
+    broken: el.classList.contains("x-arrow-broken"), error: error.hidden ? null : error.textContent, d,
+    tips: [...(heads.getAttribute("d") ?? "").matchAll(/M([-\d.e]+),([-\d.e]+)/g)].map((t) => toStage(+t[1], +t[2])),
+    line: d ? Array.from({ length: 41 }, (_, i) => along(i / 40)) : [],
+    label: label.hidden ? null : boxOf(label.getBoundingClientRect()), text: el.textContent.trim(),
+    crossing: el.dataset.crossing ?? null, covers: el.dataset.labelCovers ?? null,
+  };
+};
+</script></head><body><div id="stage">BODY</div><script>SCRIPT</script></body></html>"""
+
+
+def box(name, left, top, width=100, height=60, style="", kind="box"):
+    return f'<div class="{kind}" id="{name}" style="left: {left}px; top: {top}px; width: {width}px; height: {height}px; {style}"></div>'
+
+
+def settled(data):
+    """A page script that reports `data` once the toolkit has drawn the page."""
+    return f"drawn().then(() => report({data}));"
+
+
+def changed(change, data, before="null"):
+    """A page script that waits until the toolkit is idle, notes `before`, makes `change`, and reports `before` and
+    `data` after the draw that the change causes."""
+    return f"idle().then(async () => {{ const before = {before}; {change}; await drawn(); report({{ before, after: {data} }}); }});"
 
 
 class _DevTools:
@@ -214,13 +187,13 @@ class _DevTools:
         )
         os.close(child_in)
         os.close(child_out)
-        self._buffer, self._ids = b"", 0
+        self._buffer, self._ids = b"", itertools.count(1)
 
     def send(self, method, params=None, session=None):
-        self._ids += 1
-        message = {"id": self._ids, "method": method, "params": params or {}, **({"sessionId": session} if session else {})}
+        request = next(self._ids)
+        message = {"id": request, "method": method, "params": params or {}, **({"sessionId": session} if session else {})}
         os.write(self._to_chrome, json.dumps(message).encode() + b"\0")
-        return self._ids
+        return request
 
     def messages(self, deadline):
         """Every message Chrome sends, until the deadline passes."""
@@ -234,10 +207,32 @@ class _DevTools:
                 return
             self._buffer += chunk
 
-    def reply(self, request, deadline):
-        found = next((m for m in self.messages(deadline) if m.get("id") == request), None)
-        assert found and "error" not in found, f"Chrome did not answer request {request}: {found}"
+    def call(self, method, params=None, session=None, deadline=None):
+        request = self.send(method, params, session)
+        found = next((m for m in self.messages(deadline or time.monotonic() + 10) if m.get("id") == request), None)
+        assert found and "error" not in found, f"Chrome did not answer {method}: {found}"
         return found["result"]
+
+    def load(self, page: Path):
+        """Opens the page in a tab of its own and returns what it logs as `report <json>`. An uncaught error on the page
+        fails at once with its message; no report within 20 seconds fails with everything the page logged."""
+        target = self.call("Target.createTarget", {"url": "about:blank"})["targetId"]
+        session = self.call("Target.attachToTarget", {"targetId": target, "flatten": True})["sessionId"]
+        self.call("Runtime.enable", session=session)
+        self.send("Page.navigate", {"url": page.as_uri()}, session)
+        logged = []
+        for message in self.messages(time.monotonic() + 20):
+            if message.get("sessionId") != session:
+                continue
+            params = message.get("params", {})
+            assert message.get("method") != "Runtime.exceptionThrown", f"the page threw: {params['exceptionDetails']}"
+            if message.get("method") == "Runtime.consoleAPICalled":
+                text = " ".join(str(arg.get("value", arg.get("description", ""))) for arg in params["args"])
+                if text.startswith("report "):
+                    self.call("Target.closeTarget", {"targetId": target})
+                    return json.loads(text[len("report "):])
+                logged.append(f"{params['type']}: {text}")
+        pytest.fail(f"{page.name} never reported within 20s. It logged:\n" + "\n".join(logged))
 
     def close(self):
         self._chrome.kill()
@@ -247,161 +242,263 @@ class _DevTools:
 
 
 @pytest.fixture(scope="module")
-def measured(tmp_path_factory):
-    """Loads the fixture in Chrome and returns what it logs as `report <json>`. An uncaught error on the page fails at
-    once with its message; no report within the deadline fails with everything the page logged."""
+def show(tmp_path_factory):
+    """Renders a page of its own for one test - the test's body inside #stage, and its script - with the toolkit inlined,
+    and returns what the page reports."""
     if CHROME is None:
         pytest.fail("no Chrome or Chromium found; the browser checks need one")
     folder = tmp_path_factory.mktemp("draw")
-    page = folder / "fixture.html"
-    page.write_text(inline(FIXTURE, TOOLKIT.read_text()))
     chrome = _DevTools(folder / "profile")
-    try:
-        deadline = time.monotonic() + 30
-        target = chrome.reply(chrome.send("Target.createTarget", {"url": "about:blank"}), deadline)["targetId"]
-        session = chrome.reply(chrome.send("Target.attachToTarget", {"targetId": target, "flatten": True}), deadline)["sessionId"]
-        chrome.reply(chrome.send("Runtime.enable", session=session), deadline)
-        chrome.send("Page.navigate", {"url": page.as_uri()}, session)
-        logged = []
-        for message in chrome.messages(deadline):
-            params = message.get("params", {})
-            assert message.get("method") != "Runtime.exceptionThrown", f"the fixture threw: {params['exceptionDetails']}"
-            if message.get("method") == "Runtime.consoleAPICalled":
-                text = " ".join(str(arg.get("value", arg.get("description", ""))) for arg in params["args"])
-                if text.startswith("report "):
-                    return json.loads(text[len("report "):])
-                logged.append(f"{params['type']}: {text}")
-        pytest.fail("the fixture never reported within 30s. It logged:\n" + "\n".join(logged))
-    finally:
-        chrome.close()
+    numbers = itertools.count()
+
+    def render(body, script):
+        page = folder / f"page{next(numbers)}.html"
+        page.write_text(inline(PAGE.replace("BODY", body).replace("SCRIPT", script), TOOLKIT.read_text()))
+        return chrome.load(page)
+
+    yield render
+    chrome.close()
 
 
-def test_a_straight_arrow_runs_edge_to_edge(measured):
-    a, b, arrow = measured["a"], measured["b"], measured["straight"]
-    assert arrow["start"] == pytest.approx([a["right"] + 6, 230], abs=0.5)
-    assert arrow["tip"]["first"] == pytest.approx([b["left"] - 6, 230], abs=0.5)
-    assert arrow["tip"]["heads"] == 1
+A_AND_B = box("a", 20, 200) + box("b", 420, 200)  # centres (70, 230) and (470, 230), 300px apart edge to edge
 
 
-def test_the_label_sits_beside_the_line_not_on_it(measured):
-    label = measured["straight"]["label"]
-    assert label["bottom"] < 230 - 1
-    assert label["left"] < 270 < label["right"]  # centred on the midpoint between the two boxes
+def _distance(p, q):
+    return ((p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2) ** 0.5
 
 
-def test_an_arrow_meets_a_circle_at_its_rim(measured):
-    c = measured["c"]
-    cx, cy = (c["left"] + c["right"]) / 2, (c["top"] + c["bottom"]) / 2
-    x, y = measured["round"]["tip"]["first"]
-    assert ((x - cx) ** 2 + (y - cy) ** 2) ** 0.5 == pytest.approx(30 + 6, abs=0.5)
+def _inside(point, b):
+    x, y = point
+    return b["left"] < x < b["right"] and b["top"] < y < b["bottom"]
 
 
-def test_an_arrow_meets_a_rounded_corner_on_its_arc(measured):
-    r = measured["corner"]["r"]
-    arc_x, arc_y = r["left"] + 30, r["bottom"] - 30  # the centre of the bottom-left corner's 30px arc
-    x, y = measured["corner"]["tip"]["first"]
-    assert ((x - arc_x) ** 2 + (y - arc_y) ** 2) ** 0.5 == pytest.approx(30 + 6, abs=0.5)
+def test_a_straight_arrow_runs_edge_to_edge_with_its_label_beside_the_line(show):
+    r = show(A_AND_B + '<x-arrow id="x" from="#a" to="#b">goes to</x-arrow>', settled('{ a: at("#a"), b: at("#b"), x: view("x") }'))
+    x = r["x"]
+    assert x["line"][0] == pytest.approx([r["a"]["right"] + 6, 230], abs=0.5)
+    assert x["tips"] == [pytest.approx([r["b"]["left"] - 6, 230], abs=0.5)]
+    assert x["label"]["bottom"] < 230 - 1
+    assert x["label"]["left"] < 270 < x["label"]["right"]  # centred on the midpoint between the two boxes
+    assert x["crossing"] == "0" and x["covers"] == "0"
 
 
-def test_bend_curves_to_the_left_of_travel_with_heads_at_both_ends(measured):
-    bent = measured["bent"]
-    (ex, ey), (sx, sy) = bent["tip"]["tips"]  # end tip first, then start tip
+def test_page_css_aimed_at_svg_does_not_reach_the_arrow(show):
+    page_rule = "<style>#stage svg { width: 64px; height: 64px; }</style>"
+    r = show(page_rule + A_AND_B + '<x-arrow id="x" from="#a" to="#b"></x-arrow>', settled('{ a: at("#a"), b: at("#b"), x: view("x") }'))
+    assert r["x"]["line"][0] == pytest.approx([r["a"]["right"] + 6, 230], abs=0.5)
+    assert r["x"]["tips"] == [pytest.approx([r["b"]["left"] - 6, 230], abs=0.5)]
+
+
+def test_an_arrow_meets_a_circle_at_its_rim(show):
+    body = box("a", 20, 200) + box("c", 250, 20, 60, 60, "border-radius: 50%") + '<x-arrow id="x" from="#a" to="#c"></x-arrow>'
+    r = show(body, settled('{ c: at("#c"), x: view("x") }'))
+    c = r["c"]
+    assert _distance(r["x"]["tips"][0], [(c["left"] + c["right"]) / 2, (c["top"] + c["bottom"]) / 2]) == pytest.approx(30 + 6, abs=0.5)
+
+
+def test_an_arrow_meets_a_rounded_corner_on_its_arc(show):
+    # s sits exactly down-left of r's centre, so the arrow arrives through r's bottom-left corner
+    body = box("r", 420, 100, 100, 100, "border-radius: 30px") + box("s", 300, 280, 40, 40) + '<x-arrow id="x" from="#s" to="#r"></x-arrow>'
+    r = show(body, settled('{ r: at("#r"), x: view("x") }'))
+    arc = [r["r"]["left"] + 30, r["r"]["bottom"] - 30]  # the centre of the bottom-left corner's 30px arc
+    assert _distance(r["x"]["tips"][0], arc) == pytest.approx(30 + 6, abs=0.5)
+
+
+def test_bend_curves_to_the_left_of_travel_with_heads_at_both_ends(show):
+    r = show(A_AND_B + '<x-arrow id="x" from="#a" to="#b" bend="60" heads="both"></x-arrow>', settled('view("x")'))
+    (ex, ey), (sx, sy) = r["tips"]  # end tip first, then start tip
     assert ex > sx and ey == pytest.approx(sy)  # a left-to-right chord
-    assert sy - bent["mid"][1] == pytest.approx(60, abs=1.5)  # the middle bulges 60px above the line between the tips
-    assert bent["tip"]["heads"] == 2
+    assert sy - r["line"][20][1] == pytest.approx(60, abs=1.5)  # the middle bulges 60px above the line between the tips
 
 
-def test_heads_none_draws_no_arrowhead(measured):
-    assert measured["preferredTip"]["heads"] == 0
-
-
-def test_a_missing_target_is_shown_on_the_page(measured):
-    assert measured["lost"]["broken"]
-    assert 'nothing matches from="#missing"' in measured["lost"]["text"]
+def test_heads_none_draws_no_arrowhead(show):
+    r = show(A_AND_B + '<x-arrow id="x" from="#a" to="#b" heads="none"></x-arrow>', settled('view("x")'))
+    assert r["d"] and r["tips"] == []
 
 
 @pytest.mark.parametrize(
-    ("arrow", "reason"),
+    ("attributes", "reason"),
     [
-        ("self", "from and to overlap"),
-        ("unrendered", 'to="#ghost" is not rendered'),
-        ("badheads", 'heads="up" must be end, both or none'),
-        ("emptybend", 'bend="" must be a number'),
-        ("infbend", 'bend="Infinity" must be a number'),
-        ("noto", 'to="..." is missing'),
+        ('from="#a" to="#a"', "from and to overlap"),
+        ('from="#a" to="#ghost"', 'to="#ghost" is not rendered'),
+        ('from="#a" to="#b" heads="up"', 'heads="up" must be end, both or none'),
+        ('from="#a" to="#b" bend=""', 'bend="" must be a number'),
+        ('from="#a" to="#b" bend="Infinity"', 'bend="Infinity" must be a number'),
+        ('from="#a"', 'to="..." is missing'),
+        ('from="#nope" to="#b"', 'from="#nope" matches nothing'),
+        ('from=".twin" to="#b"', 'from=".twin" matches 2 elements'),
+        ('from="##" to="#b"', 'from="##" is not a CSS selector'),
+        ('from="#n1" to="#n2"', "too short for its arrowheads"),
+        ('from="#n1" to="#n2" heads="none"', "too short for its arrowheads"),
     ],
 )
-def test_an_arrow_that_cannot_be_drawn_says_why_and_draws_nothing(measured, arrow, reason):
-    state = measured["broken"][arrow]
-    assert state["broken"] and reason in state["text"]
-    assert state["d"] == ""
+def test_an_arrow_that_cannot_be_drawn_says_why_and_draws_nothing(show, attributes, reason):
+    body = (A_AND_B + box("ghost", 20, 20, style="display: none") + box("t1", 200, 20, 40, 40, kind="box twin")
+            + box("t2", 300, 20, 40, 40, kind="box twin") + box("n1", 20, 400) + box("n2", 124, 400)  # n1 and n2 4px apart
+            + f'<x-arrow id="x" {attributes}>the label</x-arrow>')
+    r = show(body, settled('view("x")'))
+    assert r["broken"] and reason in r["error"] and '"the label"' in r["error"]
+    assert r["d"] == "" and r["label"] is None
 
 
-def test_an_arrow_whose_target_appears_later_is_drawn_with_its_label_intact(measured):
-    waiting = measured["waiting"]
-    assert not waiting["broken"] and waiting["d"]
-    assert waiting["label"] == "kept label" and "x-arrow:" not in waiting["text"]
+def test_an_arrow_whose_target_appears_later_is_drawn_with_its_label(show):
+    body = box("a", 20, 200) + '<x-arrow id="x" from="#a" to="#late">kept label</x-arrow>'
+    r = show(body, changed(f"document.getElementById('stage').insertAdjacentHTML('beforeend', '{box('late', 420, 200)}')", "view('x')", "view('x')"))
+    assert r["before"]["broken"] and 'to="#late" matches nothing' in r["before"]["error"]
+    after = r["after"]
+    assert not after["broken"] and after["error"] is None and after["d"]
+    assert after["label"] is not None and after["text"] == "kept label"
 
 
-def test_an_arrow_a_page_script_adds_later_is_drawn(measured):
-    assert measured["added"]["d"] and measured["added"]["heads"] == 1
+def test_an_arrow_redraws_when_its_label_changes(show):
+    r = show(A_AND_B + '<x-arrow id="x" from="#a" to="#b">old</x-arrow>',
+             changed("document.getElementById('x').textContent = 'a new label'", 'view("x")'))["after"]
+    assert r["d"] and r["label"] is not None and r["text"] == "a new label"
 
 
-def test_an_arrow_follows_its_target_when_the_page_redraws(measured):
-    m2 = measured["follow"]["m2"]
-    assert m2["left"] == pytest.approx(500)
-    assert measured["follow"]["tip"]["first"][0] == pytest.approx(m2["left"] - 6, abs=0.5)
+def test_an_arrow_follows_a_change_to_its_to_attribute(show):
+    r = show(A_AND_B + box("m", 220, 400) + '<x-arrow id="x" from="#a" to="#b"></x-arrow>',
+             changed("document.getElementById('x').setAttribute('to', '#m')", '{ m: at("#m"), x: view("x") }'))["after"]
+    tip, m = r["x"]["tips"][0], r["m"]
+    assert m["left"] - 7 <= tip[0] <= m["right"] + 7 and m["top"] - 7 <= tip[1] <= m["top"]
 
 
-def test_an_arrow_inside_a_scaled_element_still_meets_its_ends(measured):
-    shrunk = measured["shrunk"]
-    sa, sb = shrunk["sa"], shrunk["sb"]
-    assert shrunk["start"][0] == pytest.approx(sa["right"] + 6 * 0.5, abs=0.5)
-    assert shrunk["tip"][0] == pytest.approx(sb["left"] - 6 * 0.5, abs=0.5)
-    assert shrunk["start"][1] == pytest.approx((sa["top"] + sa["bottom"]) / 2, abs=0.5)
+def test_an_arrow_follows_its_target_when_the_target_moves(show):
+    r = show(box("m1", 20, 400) + box("m2", 300, 400) + '<x-arrow id="x" from="#m1" to="#m2"></x-arrow>',
+             changed("document.getElementById('m2').style.left = '500px'", '{ m2: at("#m2"), x: view("x") }'))["after"]
+    assert r["m2"]["left"] == pytest.approx(500)
+    assert r["x"]["tips"][0][0] == pytest.approx(500 - 6, abs=0.5)
 
 
-def test_a_fitted_rect_wraps_its_contents_with_the_padding(measured):
-    tx, ty, tw, th = measured["fit"]["text"]
-    assert measured["fit"]["rect"] == pytest.approx([tx - 8, ty - 8, tw + 16, th + 16], abs=0.5)
+def test_an_arrow_a_page_script_adds_later_is_drawn(show):
+    r = show(A_AND_B, changed("document.getElementById('stage').insertAdjacentHTML('beforeend', '<x-arrow id=\"x\" from=\"#a\" to=\"#b\"></x-arrow>')", 'view("x")'))["after"]
+    assert r["d"] and len(r["tips"]) == 1
 
 
-def test_a_group_that_cannot_be_fitted_says_why_on_the_page(measured):
-    assert measured["badfit"]["width"] is None
-    assert 'data-fit="12px" must be a number of pixels' in measured["badfit"]["error"]
+def test_an_arrow_in_a_hidden_panel_draws_nothing_until_the_panel_shows(show):
+    body = A_AND_B + '<div id="panel" style="display: none"><x-arrow id="x" from="#a" to="#b">l</x-arrow></div>'
+    r = show(body, changed("document.getElementById('panel').style.display = 'block'", "view('x')", "view('x')"))
+    assert not r["before"]["broken"] and r["before"]["error"] is None and r["before"]["d"] == ""
+    assert r["after"]["d"] and not r["after"]["broken"]
 
 
-def test_a_label_moves_to_the_other_side_when_its_first_spot_is_taken(measured):
-    label, blocker = measured["crowded"]["label"], measured["crowded"]["blocker"]
+def test_an_arrow_inside_a_scaled_element_still_meets_its_ends(show):
+    body = ('<div style="position: absolute; left: 0; top: 100px; width: 600px; height: 120px; transform: scale(0.5); transform-origin: 0 0">'
+            + box("sa", 0, 0) + box("sb", 400, 0) + '<x-arrow id="x" from="#sa" to="#sb"></x-arrow></div>')
+    r = show(body, settled('{ sa: at("#sa"), sb: at("#sb"), x: view("x") }'))
+    sa, sb = r["sa"], r["sb"]
+    assert r["x"]["line"][0] == pytest.approx([sa["right"] + 6 * 0.5, (sa["top"] + sa["bottom"]) / 2], abs=0.5)
+    assert r["x"]["tips"][0][0] == pytest.approx(sb["left"] - 6 * 0.5, abs=0.5)
+
+
+def test_an_arrow_inside_a_rotated_element_still_meets_its_ends(show):
+    # turned a quarter clockwise about its top-left corner: ta's right side faces down towards tb
+    body = ('<div style="position: absolute; left: 300px; top: 50px; width: 600px; height: 60px; transform: rotate(90deg); transform-origin: 0 0">'
+            + box("ta", 0, 0) + box("tb", 400, 0) + '<x-arrow id="x" from="#ta" to="#tb"></x-arrow></div>')
+    r = show(body, settled('{ ta: at("#ta"), tb: at("#tb"), x: view("x") }'))
+    ta, tb = r["ta"], r["tb"]
+    centre_x = (ta["left"] + ta["right"]) / 2
+    assert r["x"]["line"][0] == pytest.approx([centre_x, ta["bottom"] + 6], abs=0.5)
+    assert r["x"]["tips"][0] == pytest.approx([centre_x, tb["top"] - 6], abs=0.5)
+
+
+def test_an_empty_element_with_nothing_drawn_is_not_in_the_way(show):
+    spacer = '<div style="position: absolute; left: 240px; top: 200px; width: 60px; height: 60px"></div>'
+    r = show(A_AND_B + spacer + '<x-arrow id="x" from="#a" to="#b"></x-arrow>', settled('view("x")'))
+    assert r["line"][20][1] == pytest.approx(230, abs=0.5) and r["crossing"] == "0"
+
+
+def test_a_label_of_only_whitespace_shows_no_label(show):
+    r = show(A_AND_B + '<x-arrow id="x" from="#a" to="#b">\n   \n</x-arrow>', settled('view("x")'))
+    assert r["d"] and r["label"] is None
+
+
+def test_a_label_moves_to_the_other_side_when_its_first_spot_is_taken(show):
+    blocker = '<div id="blocker" style="position: absolute; left: 240px; top: 112px; width: 60px; height: 20px; background: #ddd"></div>'
+    r = show(box("e", 20, 110) + box("f", 420, 110) + blocker + '<x-arrow id="x" from="#e" to="#f">moved below</x-arrow>',
+             settled('{ blocker: at("#blocker"), x: view("x") }'))
+    label, blocker = r["x"]["label"], r["blocker"]
     assert label["top"] > 140  # below the line at y=140, since the space above is covered
     assert label["top"] >= blocker["bottom"] or label["bottom"] <= blocker["top"]
 
 
-def test_a_label_on_a_short_horizontal_line_wraps_to_stay_between_its_ends(measured):
-    label, h, i = measured["narrow"]["label"], measured["narrow"]["h"], measured["narrow"]["i"]
-    assert label["left"] >= h["right"] and label["right"] <= i["left"]
+def test_a_label_on_a_short_horizontal_line_wraps_to_stay_between_its_ends(show):
+    r = show(box("h", 20, 320, height=40) + box("i", 200, 320, height=40) + '<x-arrow id="x" from="#h" to="#i">a label much longer than the gap it labels</x-arrow>',
+             settled('{ h: at("#h"), i: at("#i"), x: view("x") }'))
+    assert r["x"]["label"]["left"] >= r["h"]["right"] and r["x"]["label"]["right"] <= r["i"]["left"]
 
 
-def _inside(point, box):
-    x, y = point
-    return box["left"] < x < box["right"] and box["top"] < y < box["bottom"]
+def test_labels_and_lines_of_crossing_arrows_keep_clear_of_each_other(show):
+    body = (box("q1", 230, 20, 60, 30) + box("p1", 20, 100, 80, 40) + box("p2", 440, 100, 80, 40) + box("q2", 230, 200, 60, 30)
+            + '<x-arrow id="across" from="#p1" to="#p2">p</x-arrow><x-arrow id="down" from="#q1" to="#q2">q</x-arrow>')
+    r = show(body, settled('{ across: view("across"), down: view("down") }'))
+    assert not any(_inside(p, r["across"]["label"]) for p in r["down"]["line"])
+    assert not any(_inside(p, r["down"]["label"]) for p in r["across"]["line"])
 
 
-def test_a_label_does_not_cover_another_arrows_line(measured):
-    across, down = measured["across"], measured["down"]
-    assert not any(_inside(p, across["label"]) for p in down["line"])
-    assert not any(_inside(p, down["label"]) for p in across["line"])
+WALL = '<div id="wall" style="position: absolute; left: 250px; top: 85px; width: 40px; height: 70px; background: #ccc"></div>'
+J_AND_K = box("j", 20, 100, height=40) + box("k", 420, 100, height=40)
 
 
-def test_without_a_bend_an_arrow_curves_around_what_stands_in_its_way(measured):
-    assert not any(_inside(p, measured["wall"]) for p in measured["detour"])
-    assert measured["detourState"]["crossing"] == "0"
+def test_without_a_bend_an_arrow_curves_around_what_stands_in_its_way(show):
+    r = show(J_AND_K + WALL + '<x-arrow id="x" from="#j" to="#k"></x-arrow>', settled('{ wall: at("#wall"), x: view("x") }'))
+    assert not any(_inside(p, r["wall"]) for p in r["x"]["line"])
+    assert r["x"]["crossing"] == "0"
 
 
-def test_a_given_bend_that_would_cross_an_element_curves_further_instead(measured):
-    assert not any(_inside(p, measured["wall"]) for p in measured["preferred"])
+def test_a_given_bend_that_would_cross_an_element_curves_further_instead(show):
+    r = show(J_AND_K + WALL + '<x-arrow id="x" from="#j" to="#k" bend="5"></x-arrow>', settled('{ wall: at("#wall"), x: view("x") }'))
+    assert not any(_inside(p, r["wall"]) for p in r["x"]["line"])
 
 
-def test_an_arrow_with_no_clear_route_reports_what_it_crosses(measured):
-    walled = measured["walled"]
-    assert walled["d"] and walled["crossing"] == "1"
+def test_an_arrow_with_no_clear_route_reports_what_it_crosses(show):
+    tall = '<div style="position: absolute; left: 320px; top: 20px; width: 30px; height: 560px; background: #ccc"></div>'
+    r = show(box("x1", 20, 250, 60, 40) + box("y1", 600, 250, 60, 40) + tall + '<x-arrow id="x" from="#x1" to="#y1"></x-arrow>', settled('view("x")'))
+    assert r["d"] and r["crossing"] == "1"
+
+
+FITS = r"""<svg width="600" height="500" style="position: absolute; left: 0; top: 0">
+  <g id="plain" data-fit="8"><rect fill="none" stroke="black"/><text x="40" y="60">a longer label than any fixed box</text></g>
+  <g id="moved" data-fit="0"><rect fill="none"/><g transform="translate(200, 0)"><circle cx="20" cy="150" r="10"/></g></g>
+  <g id="spare" data-fit="0"><rect fill="none"/><circle cx="300" cy="200" r="20"/><g></g></g>
+  <g id="outer" data-fit="5"><rect fill="none"/><g id="inner" data-fit="5"><rect fill="none"/><circle cx="100" cy="300" r="10"/></g></g>
+  <g id="bad" data-fit="12px"><rect fill="none"/><text x="10" y="400">t</text></g>
+</svg>"""
+FIT_REPORT = """(() => {
+  const rect = (id) => ["x", "y", "width", "height"].map((a) => document.querySelector(`#${id} > rect`).getAttribute(a));
+  const text = document.querySelector("#plain text").getBBox();
+  return { text: [text.x, text.y, text.width, text.height], plain: rect("plain"), moved: rect("moved"), spare: rect("spare"),
+    outer: rect("outer"), inner: rect("inner"), bad: rect("bad"), error: document.querySelector("#bad .x-fit-error")?.textContent ?? null };
+})()"""
+
+
+@pytest.fixture(scope="module")
+def fits(show):
+    return show(FITS, settled(FIT_REPORT))
+
+
+def _numbers(rect):
+    return [float(v) for v in rect]
+
+
+def test_a_fitted_rect_wraps_its_contents_with_the_padding(fits):
+    tx, ty, tw, th = fits["text"]
+    assert _numbers(fits["plain"]) == pytest.approx([tx - 8, ty - 8, tw + 16, th + 16], abs=0.5)
+
+
+def test_a_fitted_rect_wraps_a_child_where_its_transform_puts_it(fits):
+    assert _numbers(fits["moved"]) == pytest.approx([210, 140, 20, 20], abs=0.5)
+
+
+def test_a_child_with_nothing_in_it_does_not_stretch_the_fitted_rect(fits):
+    assert _numbers(fits["spare"]) == pytest.approx([280, 180, 40, 40], abs=0.5)
+
+
+def test_an_outer_fitted_rect_wraps_an_inner_one_after_it_is_fitted(fits):
+    assert _numbers(fits["inner"]) == pytest.approx([85, 285, 30, 30], abs=0.5)
+    assert _numbers(fits["outer"]) == pytest.approx([80, 280, 40, 40], abs=0.5)
+
+
+def test_a_group_that_cannot_be_fitted_says_why_on_the_page(fits):
+    assert fits["bad"] == [None, None, None, None]
+    assert 'data-fit="12px" must be a number of pixels' in fits["error"]

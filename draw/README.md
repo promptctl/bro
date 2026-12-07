@@ -4,7 +4,8 @@ A drawing toolkit for the bro HTML skills. An agent writes its page however it l
 it wants them, then runs `python3 <skill>/draw/draw.py page.html` to inline the toolkit into the page.
 
 - `<x-arrow from="#a" to="#b">label</x-arrow>` draws an arrow from the edge of one element to the edge of another,
-  with its label beside the line, and redraws when the page loads, resizes or gains an arrow.
+  with its label beside the line, and redraws whenever the page changes. Its drawing lives in a shadow root, so page
+  CSS does not reach it.
 - `<g data-fit>` sizes an SVG group's rect to wrap the rest of the group.
 
 `draw.py --help` lists the options. They come from the header comment of `draw.js`.
