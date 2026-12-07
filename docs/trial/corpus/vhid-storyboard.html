@@ -1,0 +1,440 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>vhid · look, click, look again</title>
+<style>
+  :root {
+    --bg: #101216; --panel: #16181d; --fg: #e8eaee; --muted: #9aa0ab; --rule: #262a31;
+    --you: #f4f1ea; --look: #6cb0ff; --act: #ffb547; --hood: #7d8594; --bad: #ff6b6b; --ok: #5fd38d;
+    --mono: ui-monospace, "SF Mono", Menlo, monospace;
+    --sys: -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.5 var(--sys); }
+  main { max-width: 1180px; margin: 0 auto; padding: 56px 32px 96px; }
+
+  header h1 { font-size: 44px; letter-spacing: -0.02em; margin: 0; }
+  header h1 span { color: var(--muted); font-weight: 400; }
+  header p { color: var(--muted); font-size: 19px; margin: 6px 0 28px; max-width: 760px; }
+  .legend { display: flex; gap: 22px; flex-wrap: wrap; font-size: 14px; color: var(--muted); padding-bottom: 28px; border-bottom: 1px solid var(--rule); }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 7px; vertical-align: 0; }
+
+  /* ---------- the spine ---------- */
+  .beat { display: grid; grid-template-columns: 56px minmax(0,1fr) 270px; gap: 0 28px; position: relative; padding: 44px 0 8px; }
+  .beat::before { content: ""; position: absolute; left: 27px; top: 0; bottom: 0; width: 2px; background: var(--rule); }
+  .beat.first::before { top: 60px; }
+  .node { position: relative; z-index: 1; width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; font: 600 15px var(--mono); background: var(--bg); border: 2px solid; }
+  .you  .node { border-color: var(--you);  color: var(--you); }
+  .look .node { border-color: var(--look); color: var(--look); }
+  .act  .node { border-color: var(--act);  color: var(--act); }
+  .hood .node { border-color: var(--hood); color: var(--hood); border-style: dashed; }
+  .words h2 { margin: 6px 0 6px; font-size: 21px; letter-spacing: -0.01em; }
+  .words .who { font: 600 11px var(--mono); letter-spacing: .12em; text-transform: uppercase; }
+  .you .who { color: var(--you); } .look .who { color: var(--look); } .act .who { color: var(--act); } .hood .who { color: var(--hood); }
+  .words p { color: var(--muted); margin: 0 0 10px; font-size: 15px; }
+  .words b { color: var(--fg); font-weight: 600; }
+  .pic { min-width: 0; }
+
+  /* ---------- tool calls ---------- */
+  .call { font: 13px/1.6 var(--mono); background: var(--panel); border-radius: 8px; padding: 12px 16px; border-left: 3px solid; overflow-x: auto; white-space: pre; color: #c9cdd4; }
+  .look .call, .call.look { border-color: var(--look); }
+  .act .call, .call.act { border-color: var(--act); }
+  .call .tool { color: var(--fg); font-weight: 600; }
+  .call .arg { color: #a5d6a7; }
+  .call .out { color: var(--muted); }
+  .call .hit { color: var(--fg); background: rgba(108,176,255,.14); border-radius: 3px; padding: 0 3px; }
+  .act .call .hit { background: rgba(255,181,71,.16); }
+  .call .dim { color: #5d6370; }
+  .call + .call { margin-top: 10px; }
+
+  /* ---------- macOS snippets (light: this is the Mac's screen) ---------- */
+  .screen { background: radial-gradient(120% 140% at 20% 0%, #3b5878 0%, #263449 45%, #1a2130 100%); border-radius: 12px; padding: 30px; position: relative; overflow: hidden; }
+  .win { background: #fff; border-radius: 10px; box-shadow: 0 0 0 .5px rgba(0,0,0,.35), 0 18px 50px rgba(0,0,0,.45); overflow: hidden; color: #1d1d1f; font: 13px/1.4 var(--sys); position: relative; }
+  .bar { height: 30px; background: #f3f2f3; border-bottom: 1px solid #dcdcdc; display: flex; align-items: center; padding: 0 12px; position: relative; }
+  .lights { display: flex; gap: 8px; }
+  .lights i { width: 12px; height: 12px; border-radius: 50%; background: #ff5f57; }
+  .lights i:nth-child(2) { background: #febc2e; } .lights i:nth-child(3) { background: #28c840; }
+  .bar .title { position: absolute; left: 0; right: 0; text-align: center; font-weight: 600; color: #4a4a4c; pointer-events: none; }
+  .doc { padding: 22px 28px; height: 230px; font: 14px/1.7 "Helvetica Neue", sans-serif; color: #222; }
+  .doc .caret { display: inline-block; width: 1px; height: 16px; background: #222; vertical-align: -3px; }
+  .sheet { position: absolute; left: 50%; transform: translateX(-50%); top: 40px; width: 380px; background: #ececec; border-radius: 12px; box-shadow: 0 0 0 .5px rgba(0,0,0,.25), 0 14px 36px rgba(0,0,0,.3); padding: 18px 20px 16px; }
+  .row { display: grid; grid-template-columns: 82px 1fr; align-items: center; gap: 8px; margin-bottom: 9px; }
+  .row label { text-align: right; color: #3a3a3c; }
+  .field { background: #fff; border: 1px solid #c8c8c8; border-radius: 5px; height: 23px; padding: 2px 7px; }
+  .field.sel span { background: #b3d7ff; }
+  .pop { background: #fff; border-radius: 5px; height: 23px; padding: 2px 7px; box-shadow: 0 0 0 .5px rgba(0,0,0,.2), 0 1px 1px rgba(0,0,0,.08); color: #444; }
+  .btns { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
+  .btn { min-width: 72px; height: 24px; border-radius: 6px; display: grid; place-items: center; padding: 0 12px; background: #fff; box-shadow: 0 0 0 .5px rgba(0,0,0,.22), 0 1px 1px rgba(0,0,0,.1); }
+  .btn.def { background: linear-gradient(#3b97ff, #0a7aff); color: #fff; box-shadow: 0 0 0 .5px rgba(0,60,160,.6); }
+
+  /* Claude Code prompt */
+  .term { background: #0b0c0f; border: 1px solid var(--rule); border-radius: 10px; font: 14px/1.6 var(--mono); padding: 14px 18px; color: var(--fg); }
+  .term .p { color: #d97757; }
+  .term .claude { color: var(--muted); }
+  .term .claude b { color: var(--fg); font-weight: 500; }
+
+  /* zoom crop */
+  .zoom { position: relative; background: #ececec; border-radius: 12px; height: 210px; overflow: hidden; color: #1d1d1f; font: 26px var(--sys); }
+  .zoom .btn { position: absolute; height: 48px; border-radius: 11px; font-size: 26px; min-width: 0; }
+  .zoom .c { left: 70px; top: 96px; width: 150px; }
+  .zoom .s { left: 250px; top: 96px; width: 132px; }
+  .claimed { position: absolute; left: 238px; top: 86px; width: 186px; height: 68px; border: 2px dashed #9aa0ab; border-radius: 6px; }
+  .boxed { position: absolute; left: 246px; top: 92px; width: 140px; height: 56px; border: 2.5px solid var(--look); border-radius: 4px; }
+  .pt { position: absolute; left: 316px; top: 120px; width: 0; height: 0; }
+  .pt::before, .pt::after { content: ""; position: absolute; background: var(--look); }
+  .pt::before { left: -14px; top: -1px; width: 28px; height: 2px; } .pt::after { left: -1px; top: -14px; width: 2px; height: 28px; }
+  .tag { position: absolute; font: 600 12px var(--mono); padding: 3px 7px; border-radius: 4px; white-space: nowrap; }
+  .tag.lk { background: var(--look); color: #08203d; }
+  .tag.gr { background: #c4c8cf; color: #2a2d33; }
+  .tag.ac { background: var(--act); color: #3a2400; }
+
+  /* motion */
+  .motion { position: relative; background: #ececec; border-radius: 12px; height: 260px; overflow: hidden; }
+  .motion svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+  /* hood */
+  .pipe { display: flex; align-items: stretch; gap: 0; font: 12.5px/1.4 var(--mono); }
+  .hop { flex: 1; border: 1.5px dashed #3a3f48; border-radius: 8px; padding: 12px 12px; color: var(--muted); background: repeating-linear-gradient(135deg, transparent 0 9px, rgba(255,255,255,.015) 9px 18px); }
+  .hop b { display: block; color: var(--fg); font-weight: 600; margin-bottom: 4px; }
+  .arrow { width: 30px; display: grid; place-items: center; color: var(--hood); font-size: 18px; flex: none; }
+  .hop.mac { border-style: solid; border-color: var(--you); }
+  .hop.mac b { color: var(--you); }
+  .note { font: 12.5px var(--mono); color: var(--hood); margin-top: 10px; }
+
+  /* branches */
+  .fork { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .lane h3 { margin: 0 0 10px; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .lane h3 .dot { width: 9px; height: 9px; border-radius: 50%; }
+  .lane .mini { transform-origin: top left; }
+  .lane p { color: var(--muted); font-size: 14px; margin: 10px 0 0; }
+  .lane p b { color: var(--fg); }
+  .alert { width: 100%; background: #ececec; border-radius: 12px; padding: 14px 16px; color: #1d1d1f; font: 12.5px/1.4 var(--sys); box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+  .alert strong { display: block; font-size: 13px; margin-bottom: 4px; }
+  .alert .btns { margin-top: 12px; gap: 8px; }
+  .alert .btn { min-width: 60px; height: 22px; font-size: 12px; }
+  .titlecrop { border-radius: 10px 10px 0 0; overflow: hidden; box-shadow: 0 0 0 .5px rgba(0,0,0,.35); }
+  .titlecrop .bar { height: 34px; }
+  .titlecrop .doc { height: 54px; padding: 12px 18px; font-size: 12.5px; }
+  .verdict { font: 600 12px var(--mono); margin-top: 8px; }
+  .verdict.ok { color: var(--ok); } .verdict.bad { color: var(--bad); } .verdict.ask { color: var(--act); }
+
+  /* refusals */
+  section.refuse { margin-top: 72px; padding-top: 36px; border-top: 1px solid var(--rule); }
+  section.refuse > h2 { font-size: 26px; margin: 0 0 4px; letter-spacing: -0.01em; }
+  section.refuse > p { color: var(--muted); margin: 0 0 26px; }
+  .refusals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 26px; }
+  .refusals .call { font-size: 12px; white-space: pre-wrap; }
+  .refusals h3 { font-size: 15px; margin: 0 0 10px; }
+  .fix { margin-top: 12px; display: flex; gap: 10px; align-items: flex-start; font-size: 14px; color: var(--muted); }
+  .fix .badge { flex: none; font: 600 10px var(--mono); letter-spacing: .1em; color: #1a1a1a; background: var(--you); border-radius: 4px; padding: 3px 6px; margin-top: 2px; }
+  .toggle { display: inline-block; width: 26px; height: 15px; border-radius: 8px; background: #34c759; position: relative; vertical-align: -3px; margin-right: 4px; }
+  .toggle::after { content: ""; position: absolute; right: 2px; top: 2px; width: 11px; height: 11px; border-radius: 50%; background: #fff; }
+  .never { margin-top: 34px; display: flex; align-items: center; gap: 18px; flex-wrap: wrap; font: 14px var(--mono); }
+  .never s { color: #6d727c; text-decoration-color: var(--bad); text-decoration-thickness: 2px; }
+  .never span.lbl { color: var(--bad); font-weight: 600; font-family: var(--sys); }
+  .never em { color: var(--muted); font-style: normal; font-family: var(--sys); }
+
+  .end .node { background: var(--you); color: #111; }
+
+  @media (max-width: 960px) {
+    main { padding: 36px 18px 72px; }
+    .beat { grid-template-columns: 44px minmax(0,1fr); gap: 0 16px; }
+    .beat::before { left: 21px; }
+    .node { width: 44px; height: 44px; font-size: 13px; }
+    .words { grid-column: 2; grid-row: 1; margin-bottom: 14px; }
+    .pic { grid-column: 2; grid-row: 2; }
+    .pipe { flex-direction: column; }
+    .arrow { width: auto; height: 22px; transform: rotate(90deg); }
+    .fork, .refusals { grid-template-columns: 1fr; }
+    .screen .term { position: static !important; width: auto !important; margin-top: 16px; }
+    .zoom, .motion { overflow-x: auto; }
+  }
+</style>
+</head>
+<body>
+<main>
+
+<header>
+  <h1>Look, click, look again <span>· vhid + eyes</span></h1>
+  <p>An agent clicks <b style="color:var(--fg)">Save</b> in TextEdit using the Mac's real screen and a virtual mouse that macOS treats as hardware.</p>
+  <div class="legend">
+    <span><i style="background:var(--you)"></i>You, at the Mac</span>
+    <span><i style="background:var(--look)"></i>Agent looks · <code>eyes</code></span>
+    <span><i style="background:var(--act)"></i>Agent acts · <code>vhid</code></span>
+    <span><i style="border:1.5px dashed var(--hood)"></i>Under the hood, no one watches</span>
+  </div>
+</header>
+
+<!-- 1 ─ YOU -->
+<div class="beat you first">
+  <div class="node">1</div>
+  <div class="pic">
+    <div class="screen" style="padding:26px 30px 30px">
+      <div class="win" style="max-width:600px">
+        <div class="bar"><div class="lights"><i></i><i></i><i></i></div><div class="title">Untitled</div></div>
+        <div class="doc" style="height:250px;opacity:.35">Groceries — oat milk, lemons, rye<br>Call the vet Thursday</div>
+        <div class="sheet">
+          <div class="row"><label>Save As:</label><div class="field sel"><span>notes</span>.txt</div></div>
+          <div class="row"><label>Tags:</label><div class="field" style="border-color:#ddd"></div></div>
+          <div class="row"><label>Where:</label><div class="pop">📁 Documents ⌄</div></div>
+          <div class="btns"><div class="btn">Cancel</div><div class="btn def">Save</div></div>
+        </div>
+      </div>
+      <div class="term" style="position:absolute;right:26px;bottom:22px;width:330px;box-shadow:0 14px 40px rgba(0,0,0,.5)">
+        <span class="p">&gt;</span> click Save in TextEdit
+      </div>
+    </div>
+  </div>
+  <div class="words">
+    <div class="who">You</div>
+    <h2>A Save sheet is waiting</h2>
+    <p>You ask Claude Code to press it. The plugin gave Claude two tool servers: <b>eyes</b> to see, <b>vhid</b> to touch.</p>
+  </div>
+</div>
+
+<!-- 2 ─ LOOK: what is in front -->
+<div class="beat look">
+  <div class="node">2</div>
+  <div class="pic">
+<div class="call"><span class="tool">eyes windows</span>
+<span class="out">7 windows, front to back. On screen only … <span class="hit">Frontmost: TextEdit, its rows marked front.</span></span>
+<span class="dim">  88  Dock         L20   0,0,1512,982</span>
+<span class="hit">4521  TextEdit     L0    560,240,600,420   front</span>
+<span class="dim">1307  iTerm2       L0    40,120,900,640</span>
+<span class="dim"> …</span></div>
+  </div>
+  <div class="words">
+    <div class="who">Agent looks</div>
+    <h2>What's in front?</h2>
+    <p>TextEdit is frontmost; its window is <b>4521</b>. Every number is a screen point both tools share.</p>
+  </div>
+</div>
+
+<!-- 3 ─ LOOK: where is Save -->
+<div class="beat look">
+  <div class="node">3</div>
+  <div class="pic">
+    <div class="zoom">
+      <div class="btn c">Cancel</div>
+      <div class="claimed"></div>
+      <div class="btn def s">Save</div>
+      <div class="boxed"></div>
+      <div class="pt"></div>
+      <div class="tag gr" style="left:438px;top:78px">frame the app claims</div>
+      <div class="tag lk" style="left:438px;top:110px">box a click presses · 790,594,44,20</div>
+      <div class="tag lk" style="left:250px;top:168px">point · 812,604</div>
+    </div>
+<div class="call" style="margin-top:12px"><span class="tool">eyes find</span> <span class="arg">{"text": "Save", "exact": true, "window": 4521}</span>
+<span class="out">1 matched exactly "Save" in what is on top over window 4521 … by tree and pixels, merged;
+31 runs read; 1 box cut to where a click presses it …</span>
+<span class="hit">812,604   790,594,44,20   Save   AXButton</span></div>
+  </div>
+  <div class="words">
+    <div class="who">Agent looks</div>
+    <h2>Where is "Save"?</h2>
+    <p>Two readers, the accessibility tree and on-device text recognition, agree on one <b>AXButton</b>.</p>
+    <p>The macOS hit test trims the box to where a click really lands.</p>
+  </div>
+</div>
+
+<!-- 4 ─ ACT: click -->
+<div class="beat act">
+  <div class="node">4</div>
+  <div class="pic">
+    <div class="motion">
+      <svg viewBox="0 0 700 260" preserveAspectRatio="xMidYMid meet">
+        <!-- target -->
+        <rect x="462" y="106" width="132" height="48" rx="11" fill="#1683ff"/>
+        <text x="528" y="138" text-anchor="middle" fill="#fff" font-size="24" font-family="-apple-system, sans-serif">Save</text>
+        <rect x="282" y="106" width="150" height="48" rx="11" fill="#fff" stroke="#c9c9c9"/>
+        <text x="357" y="138" text-anchor="middle" fill="#1d1d1f" font-size="24" font-family="-apple-system, sans-serif">Cancel</text>
+        <rect x="458" y="102" width="140" height="56" rx="4" fill="none" stroke="#6cb0ff" stroke-width="2.5"/>
+        <!-- straight line for contrast -->
+        <line x1="60" y1="240" x2="512" y2="140" stroke="#b9bcc2" stroke-dasharray="4 6" stroke-width="1.5"/>
+        <text x="170" y="206" fill="#9a9ea6" font-size="12" font-family="ui-monospace, Menlo, monospace" transform="rotate(-12.5 170 206)">a script's straight line</text>
+        <!-- bowed path: a person's arc -->
+        <path d="M60 240 Q 330 262, 512 140" fill="none" stroke="#ffb547" stroke-width="3" stroke-linecap="round"/>
+        <!-- 8 ms reports, sampled on the curve: slow start, fast middle, slow arrival -->
+        <g fill="#c27700">
+          <circle cx="60" cy="240" r="4"/><circle cx="76" cy="241" r="4"/><circle cx="103" cy="243" r="4"/>
+          <circle cx="144" cy="243" r="4"/><circle cx="199" cy="241" r="4"/><circle cx="262" cy="235" r="4"/>
+          <circle cx="326" cy="222" r="4"/><circle cx="382" cy="205" r="4"/><circle cx="432" cy="185" r="4"/>
+          <circle cx="471" cy="165" r="4"/><circle cx="497" cy="150" r="4"/>
+        </g>
+        <!-- cursor at landing (inside the box, off-centre) -->
+        <g transform="translate(512 140)">
+          <path d="M0 0 L0 26 L7 20 L12 31 L17 29 L12 18 L21 18 Z" fill="#000" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/>
+        </g>
+        <text x="40" y="40" fill="#5d6370" font-size="13" font-family="ui-monospace, Menlo, monospace">one dot = one motion report, every 8 ms</text>
+        <text x="604" y="98" fill="#8a5a00" font-size="13" font-family="ui-monospace, Menlo, monospace">lands inside</text>
+        <text x="604" y="114" fill="#8a5a00" font-size="13" font-family="ui-monospace, Menlo, monospace">the box, not</text>
+        <text x="604" y="130" fill="#8a5a00" font-size="13" font-family="ui-monospace, Menlo, monospace">dead centre</text>
+      </svg>
+    </div>
+<div class="call act" style="margin-top:12px"><span class="tool">vhid click</span> <span class="arg">{"box": "790,594,44,20"}</span>
+<span class="hit">clicked left once at (809.4, 603.1) after 11 motion reports</span></div>
+  </div>
+  <div class="words">
+    <div class="who">Agent acts</div>
+    <h2>Click it</h2>
+    <p>The pointer travels a person's curved path, not a straight line, and presses somewhere on the button.</p>
+    <p>The reply means <b>the press happened</b>. It doesn't say what the press did.</p>
+  </div>
+</div>
+
+<!-- 4b ─ HOOD -->
+<div class="beat hood">
+  <div class="node">⚙</div>
+  <div class="pic">
+    <div class="pipe">
+      <div class="hop"><b>vhid</b>point → movement, aimed from where the cursor is read</div>
+      <div class="arrow">→</div>
+      <div class="hop"><b>vhidd</b>root daemon, admits only its own signature</div>
+      <div class="arrow">→</div>
+      <div class="hop"><b>pqrs daemon</b>the only process allowed to open the driver</div>
+      <div class="arrow">→</div>
+      <div class="hop"><b>DriverKit</b>a virtual keyboard + mouse</div>
+      <div class="arrow">→</div>
+      <div class="hop mac"><b>macOS</b>"a real mouse moved and clicked"</div>
+    </div>
+    <div class="note">one report at a time, each acknowledged · the last steps read the cursor back and correct until it lands</div>
+  </div>
+  <div class="words">
+    <div class="who">Under the hood</div>
+    <h2>Hardware, as far as macOS knows</h2>
+    <p>No synthetic events, so it also works at the lock screen, the login window and password prompts.</p>
+  </div>
+</div>
+
+<!-- 5 ─ the screen changes -->
+<div class="beat you">
+  <div class="node">5</div>
+  <div class="pic">
+    <div class="screen" style="padding:26px 30px">
+      <div class="win" style="max-width:600px">
+        <div class="bar"><div class="lights"><i></i><i></i><i></i></div><div class="title">Untitled</div></div>
+        <div class="doc" style="height:150px;opacity:.5">Groceries — oat milk, lemons, rye<br>Call the vet Thursday</div>
+        <div class="sheet" style="top:-150px;opacity:.55;transform:translateX(-50%) scale(.96)">
+          <div class="row"><label>Save As:</label><div class="field">notes.txt</div></div>
+          <div class="btns"><div class="btn">Cancel</div><div class="btn def">Save</div></div>
+        </div>
+        <div style="position:absolute;left:50%;top:36px;transform:translateX(-50%);font:12px var(--mono);color:#8a8a8e">↑ sheet retracting</div>
+      </div>
+    </div>
+  </div>
+  <div class="words">
+    <div class="who">On the Mac</div>
+    <h2>The sheet slides away</h2>
+    <p>Something happened. The agent doesn't know what yet.</p>
+  </div>
+</div>
+
+<!-- 6 ─ LOOK AGAIN: wait -->
+<div class="beat look">
+  <div class="node">6</div>
+  <div class="pic">
+<div class="call"><span class="tool">eyes find</span> <span class="arg">{"text": "Save", "exact": true, "window": 4521,
+           "until": "absent", "timeout": 5}</span>
+<span class="hit">absent after 2 reads in 0.6s:</span> <span class="out">"Save" not found in what is on top over window 4521 …</span></div>
+  </div>
+  <div class="words">
+    <div class="who">Agent looks again</div>
+    <h2>Wait for the change</h2>
+    <p>The agent re-reads until the button is gone instead of sleeping and retrying.</p>
+    <p><b>Gone is not the same as saved.</b></p>
+  </div>
+</div>
+
+<!-- 7 ─ BRANCH -->
+<div class="beat look">
+  <div class="node">7</div>
+  <div class="pic">
+    <div class="fork">
+      <div class="lane">
+        <h3><span class="dot" style="background:var(--ok)"></span>Saved</h3>
+        <div class="titlecrop win"><div class="bar"><div class="lights"><i></i><i></i><i></i></div><div class="title">notes.txt</div></div><div class="doc">Groceries — oat milk…</div></div>
+        <div class="verdict ok">title reads notes.txt · no sheet</div>
+        <p>Done. Go to 8.</p>
+      </div>
+      <div class="lane">
+        <h3><span class="dot" style="background:var(--act)"></span>Replace?</h3>
+        <div class="alert"><strong>"notes.txt" already exists. Do you want to replace it?</strong>A file with the same name already exists in "Documents".<div class="btns"><div class="btn">Cancel</div><div class="btn def">Replace</div></div></div>
+        <div class="verdict ask">a new sheet covered Save</div>
+        <p>Replacing destroys a file. The agent <b>asks you</b> first.</p>
+      </div>
+      <div class="lane">
+        <h3><span class="dot" style="background:var(--bad)"></span>Wrong button</h3>
+        <div class="titlecrop win"><div class="bar"><div class="lights"><i></i><i></i><i></i></div><div class="title">Untitled</div></div><div class="doc">Groceries — oat milk…</div></div>
+        <div class="verdict bad">still Untitled: Cancel was hit</div>
+        <p>Nothing saved. Back to <b>3</b>: look, then click again.</p>
+      </div>
+    </div>
+<div class="call" style="margin-top:16px"><span class="tool">eyes read</span> <span class="arg">{"window": 4521}</span>
+<span class="out">14 runs in what is on top over window 4521 …</span>
+<span class="hit">870,254   838,246,64,17   notes.txt   AXStaticText</span>
+<span class="dim">608,292   588,284,250,17  Groceries — oat milk, lemons, rye   AXTextArea</span>
+<span class="dim">…</span></div>
+  </div>
+  <div class="words">
+    <div class="who">Agent looks again</div>
+    <h2>Read what's there now</h2>
+    <p>One read of the whole window tells the three outcomes apart.</p>
+  </div>
+</div>
+
+<!-- 8 ─ END -->
+<div class="beat you end">
+  <div class="node">✓</div>
+  <div class="pic">
+    <div class="term">
+      <span class="p">&gt;</span> click Save in TextEdit<br><br>
+      <span class="claude">⏺ <b>Saved.</b> TextEdit's title bar now reads <b>notes.txt</b> and the sheet is gone.</span>
+    </div>
+  </div>
+  <div class="words">
+    <div class="who">You</div>
+    <h2>A result, with proof</h2>
+    <p>Done means a look <b>after</b> the click showed the change.</p>
+  </div>
+</div>
+
+<!-- REFUSALS -->
+<section class="refuse">
+  <h2>When a step can't go ahead</h2>
+  <p>Each refusal says what's missing and the step that fixes it. Some of those steps only you can take.</p>
+  <div class="refusals">
+    <div>
+      <h3>"Save" isn't found</h3>
+<div class="call look"><span class="out">exactly "Save" not found in what is on top over window 4521 …; nearest follow</span>
+<span class="hit">812,604   790,594,44,20   Sava   pixels   1 off</span></div>
+      <div class="fix"><span class="badge" style="background:var(--look)">AGENT</span>One edit away is still the button: a misread, not a missing button.</div>
+    </div>
+    <div>
+      <h3>eyes can't read the screen</h3>
+<div class="call look"><span class="tool">eyes grants</span>
+<span class="out">2 grants, read before any dialog.</span>
+<span class="hit">Accessibility      not granted  tree    turn on iTerm2 in Accessibility</span>
+<span class="hit">Screen Recording   not granted  pixels  turn on iTerm2 in Screen Recording</span></div>
+      <div class="fix"><span class="badge">YOU</span><span>Privacy &amp; Security → <span class="toggle"></span>iTerm2 under Accessibility and Screen Recording. Counts from the next call.</span></div>
+    </div>
+    <div>
+      <h3>vhid refuses to click</h3>
+<div class="call act"><span class="tool">vhid doctor</span>
+<span class="out" style="color:var(--bad)">not ready</span>
+<span class="out">devices not up: …</span>
+<span class="hit">The driver extension reads not activated: …</span></div>
+      <div class="fix"><span class="badge">YOU</span><span>Login Items &amp; Extensions → Driver Extensions → <span class="toggle"></span>org.pqrs.Karabiner-DriverKit-VirtualHIDDevice</span></div>
+    </div>
+  </div>
+  <div class="never">
+    <span class="lbl">The agent never works around a refusal:</span>
+    <s>osascript</s><s>cliclick</s><s>screencapture</s><s>CGEvent from Python</s>
+    <em>It tells you the refusal and the step that fixes it.</em>
+  </div>
+</section>
+
+</main>
+</body>
+</html>

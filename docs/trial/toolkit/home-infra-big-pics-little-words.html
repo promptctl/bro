@@ -1,0 +1,588 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The homelab, at a glance</title>
+<style>
+  :root{
+    --ink:#1d2330; --mute:#5d6678; --line:#d9dde5; --paper:#f7f6f2; --card:#fff;
+    --edge:#e8772e;   /* caddy: front door */
+    --brain:#7b4fd6;  /* infra: control */
+    --apps:#2f6fe0;   /* runner */
+    --data:#13936b;   /* gpu */
+    --ops:#475569;    /* ops */
+    --disk:#b7861c;   /* unraid */
+    --mac:#c2387a;    /* inferno */
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Inter","Segoe UI",sans-serif}
+  main{max-width:1180px;margin:0 auto;padding:48px 28px 96px}
+  h1{font-size:44px;line-height:1.05;margin:0 0 8px;letter-spacing:-.02em}
+  h2{font-size:28px;margin:72px 0 6px;letter-spacing:-.01em}
+  .lede{color:var(--mute);font-size:19px;margin:0 0 28px;max-width:760px}
+  .sub{color:var(--mute);margin:0 0 22px;max-width:780px}
+  code{font:13px/1.3 ui-monospace,SFMono-Regular,Menlo,monospace;background:#eef0f4;border-radius:4px;padding:1px 5px}
+  x-arrow{color:#8a93a6;stroke-width:2}
+
+  /* ---------- hero map ---------- */
+  .map{position:relative;display:grid;grid-template-columns:220px 1fr 210px;gap:0 70px;align-items:start}
+  .side{display:flex;flex-direction:column;gap:120px;padding-top:40px}
+  .who{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:14px;text-align:center}
+  .who svg{width:64px;height:64px}
+  .who b{display:block;font-size:17px}
+  .who small{color:var(--mute)}
+  .net{border:2px dashed #c9cfd9;border-radius:16px;padding:14px;text-align:center;color:var(--mute);background:repeating-linear-gradient(135deg,#f3f2ee 0 10px,#efeee9 10px 20px)}
+  .net b{color:#b42318;display:block;font-size:17px}
+  .pve{border:3px solid #2b3240;border-radius:22px;padding:42px 26px 26px;position:relative;background:#fbfbf9}
+  .pve-tag{position:absolute;top:-15px;left:22px;background:#2b3240;color:#fff;border-radius:999px;padding:4px 14px;font-weight:600;font-size:14px}
+  .pve-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:64px 34px}
+  .vm{background:var(--card);border-radius:14px;padding:12px 14px 12px;border:2px solid var(--c);box-shadow:0 2px 0 var(--c)}
+  .vm .top{display:flex;align-items:center;gap:10px}
+  .vm .top svg{width:34px;height:34px;flex:none;color:var(--c)}
+  .vm b{font-size:19px}
+  .vm .role{color:var(--c);font-weight:600;font-size:14px;line-height:1.2}
+  .vm .ip{color:var(--mute);font:12px ui-monospace,Menlo,monospace;margin-top:6px}
+  #caddy{--c:var(--edge)} #infra{--c:var(--brain)} #runner{--c:var(--apps)}
+  #gpu{--c:var(--data)} #ops{--c:var(--ops)} #unraid{--c:var(--disk)} #inferno{--c:var(--mac)}
+  .legend{display:flex;flex-wrap:wrap;gap:8px 22px;margin:26px 0 0;color:var(--mute);font-size:14px}
+  .legend span::before{content:"";display:inline-block;width:26px;height:0;border-top:2px solid #8a93a6;vertical-align:middle;margin-right:8px}
+  .legend .d::before{border-top-style:dashed}
+
+  /* ---------- machine cards ---------- */
+  .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:18px}
+  .card{background:var(--card);border-radius:16px;border-top:8px solid var(--c);padding:16px 18px 18px;box-shadow:0 1px 3px #0001}
+  .card h3{margin:0;font-size:22px;display:flex;align-items:baseline;gap:10px}
+  .card h3 small{font-size:14px;color:var(--c);font-weight:600}
+  .card .hw{color:var(--mute);font-size:13px;margin:2px 0 12px}
+  .svc{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;align-items:baseline;font-size:15px}
+  .svc b{white-space:nowrap}
+  .svc span{color:var(--mute)}
+  .pill{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;border-radius:999px;padding:1px 7px;margin-left:6px;vertical-align:1px;background:#eef0f4;color:var(--mute)}
+  .card.c-caddy{--c:var(--edge)} .card.c-infra{--c:var(--brain)} .card.c-runner{--c:var(--apps)}
+  .card.c-gpu{--c:var(--data)} .card.c-ops{--c:var(--ops)} .card.c-unraid{--c:var(--disk)} .card.c-inferno{--c:var(--mac)}
+
+  /* ---------- flows ---------- */
+  .flow{display:flex;align-items:stretch;gap:56px;flex-wrap:nowrap;position:relative}
+  .step{flex:1;background:var(--card);border-radius:14px;padding:14px 16px;border:2px solid var(--line);min-width:0}
+  .step .n{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--ink);color:#fff;font-weight:700;font-size:14px;margin-bottom:6px}
+  .step b{display:block;font-size:17px;margin-bottom:4px}
+  .step p{margin:0;color:var(--mute);font-size:14px}
+  .note{margin-top:14px;padding:12px 16px;border-left:4px solid #b42318;background:#fff3f1;border-radius:0 10px 10px 0;font-size:15px}
+  .note.ok{border-color:var(--data);background:#effaf5}
+
+  .lanes{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+  .lane{background:var(--card);border-radius:16px;padding:16px 18px;box-shadow:0 1px 3px #0001}
+  .lane h3{margin:0 0 12px;font-size:19px}
+  .chain{display:flex;flex-direction:column;gap:30px}
+  .chip{border:2px solid var(--c,#c9cfd9);border-radius:10px;padding:8px 12px;background:#fff;font-size:15px}
+  .chip small{display:block;color:var(--mute);font-size:13px}
+
+  .tele{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:28px 70px;align-items:center}
+  .tele .chip{text-align:center}
+
+  .bk{display:grid;grid-template-columns:repeat(4,1fr);gap:56px}
+</style>
+</head>
+<body>
+<main>
+
+<h1>The homelab, at a glance</h1>
+<p class="lede">One Proxmox server runs six virtual machines. A MacBook joins them over the network. You reach every service at <code>&lt;name&gt;.homelab.local</code>, but only from inside Tailscale.</p>
+
+<!-- ================= HERO MAP ================= -->
+<div class="map">
+  <div class="side">
+    <div class="who" id="you">
+      <svg viewBox="0 0 64 64" fill="none" stroke="#1d2330" stroke-width="3" stroke-linejoin="round"><rect x="10" y="14" width="44" height="28" rx="3"/><path d="M4 48h56l-4 5H8z"/></svg>
+      <b>You</b>
+      <small>any device signed in to Tailscale</small>
+    </div>
+    <div class="net">
+      <b>Public internet</b>
+      <small>no way in. Nothing here is exposed.</small>
+    </div>
+  </div>
+
+  <div class="pve">
+    <div class="pve-tag">Proxmox server · 10.100.10.178</div>
+    <div class="pve-grid">
+      <div class="vm" id="caddy"><div class="top">
+        <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 28V12l11-8 11 8v16z"/><rect x="12" y="17" width="8" height="11"/></svg>
+        <div><b>caddy</b><div class="role">front door: HTTPS + routing</div></div></div>
+        <div class="ip">10.100.10.219</div></div>
+
+      <div class="vm" id="infra"><div class="top">
+        <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="16" cy="16" r="5"/><path d="M16 3v5M16 24v5M3 16h5M24 16h5M7 7l3.5 3.5M21.5 21.5 25 25M7 25l3.5-3.5M21.5 10.5 25 7"/></svg>
+        <div><b>infra</b><div class="role">the brain: directory, secrets, scheduler</div></div></div>
+        <div class="ip">10.100.10.217</div></div>
+
+      <div class="vm" id="ops"><div class="top">
+        <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M19 5a6 6 0 0 0-7 8L4 21l3 3 4-4 4 4 3-3-4-4 1-1a6 6 0 0 0 8-7l-4 4-3-1-1-3z"/></svg>
+        <div><b>ops</b><div class="role">builds, CI, Terraform</div></div></div>
+        <div class="ip">10.100.10.181</div></div>
+
+      <div class="vm" id="runner"><div class="top">
+        <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="4" y="5" width="24" height="7" rx="1.5"/><rect x="4" y="14" width="24" height="7" rx="1.5"/><rect x="4" y="23" width="24" height="5" rx="1.5"/><path d="M8 8.5h2M8 17.5h2"/></svg>
+        <div><b>runner</b><div class="role">most apps live here</div></div></div>
+        <div class="ip">10.100.10.208</div></div>
+
+      <div class="vm" id="gpu"><div class="top">
+        <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="3" y="9" width="26" height="14" rx="2"/><circle cx="12" cy="16" r="4"/><circle cx="22" cy="16" r="4"/><path d="M6 23v4M10 23v4M14 23v4"/></svg>
+        <div><b>gpu</b><div class="role">RTX 2070 · data stores, alerts</div></div></div>
+        <div class="ip">10.100.10.218</div></div>
+
+      <div class="vm" id="unraid"><div class="top">
+        <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4"><ellipse cx="16" cy="7" rx="11" ry="4"/><path d="M5 7v18c0 2.2 4.9 4 11 4s11-1.8 11-4V7M5 16c0 2.2 4.9 4 11 4s11-1.8 11-4"/></svg>
+        <div><b>unraid</b><div class="role">NAS · ~11 TB · backups</div></div></div>
+        <div class="ip">10.100.10.201</div></div>
+    </div>
+  </div>
+
+  <div class="side">
+    <div class="vm" id="inferno"><div class="top">
+      <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="6" y="6" width="20" height="14" rx="1.5"/><path d="M2 24h28l-2 3H4z"/></svg>
+      <div><b>inferno</b><div class="role">MacBook M4 Max · local LLMs</div></div></div>
+      <div class="ip">10.100.10.240 · not on Proxmox</div></div>
+  </div>
+</div>
+
+<x-arrow from="#you" to="#caddy" bend="-20">https://grafana.homelab.local</x-arrow>
+<x-arrow from="#caddy" to="#runner">forwards</x-arrow>
+<x-arrow from="#caddy" to="#gpu" bend="-14">forwards</x-arrow>
+<x-arrow from="#caddy" to="#inferno" bend="40">forwards (oMLX)</x-arrow>
+<x-arrow from="#infra" to="#runner" bend="16" style="stroke-dasharray:6 5">schedules</x-arrow>
+<x-arrow from="#infra" to="#gpu" style="stroke-dasharray:6 5">schedules</x-arrow>
+<x-arrow from="#infra" to="#ops" style="stroke-dasharray:6 5">schedules</x-arrow>
+<x-arrow from="#runner" to="#unraid" bend="-36">backups, image storage</x-arrow>
+
+<div class="legend">
+  <span>traffic or data</span>
+  <span class="d">control: infra tells the machine what to run</span>
+</div>
+
+<!-- ================= MACHINES ================= -->
+<h2>What runs on each machine</h2>
+<p class="sub">Apps run as containers. <b>Nomad</b> (on infra) decides where each one goes. Most are pinned to one machine. A few float, so ask Consul where they are today.</p>
+
+<div class="cards">
+  <div class="card c-caddy"><h3>caddy <small>front door</small></h3>
+    <div class="hw">The only thing your browser talks to.</div>
+    <div class="svc">
+      <b>Caddy</b><span>HTTPS certificates; sends each hostname to the right app</span>
+      <b>consul-template</b><span>rewrites Caddy's routes whenever apps move or appear</span>
+    </div></div>
+
+  <div class="card c-infra"><h3>infra <small>the brain</small></h3>
+    <div class="hw">Start this first. Everything else depends on it.</div>
+    <div class="svc">
+      <b>Consul</b><span>phone book: which app is at which IP and port</span>
+      <b>Vault</b><span>passwords and keys; unseals itself after a reboot</span>
+      <b>Nomad server</b><span>decides which machine runs which container</span>
+    </div></div>
+
+  <div class="card c-runner"><h3>runner <small>apps</small></h3>
+    <div class="hw">Docker host. Most containers live here.</div>
+    <div class="svc">
+      <b>Gitea</b><span>git server + CI. Code lives here. SSH on port 2222</span>
+      <b>Registry</b><span>container images (stored on Unraid). Port 5000</span>
+      <b>VictoriaMetrics</b><span>metrics database (stands in for Prometheus). Port 8428</span>
+      <b>Grafana</b><span>dashboards over all the data stores</span>
+      <b>OTel Collector</b><span>one inlet for metrics, events and traces</span>
+      <b>UISP</b><span>manages the Ubiquiti network gear</span>
+      <b>cc-nerf-buster</b><span>intercepts calls to api.anthropic.com</span>
+      <b>Homer</b><span>start page listing every service <i class="pill">floats</i></span>
+      <b>timed jobs</b><span>slopspot ×4, registry cleanup, credential-expiry check</span>
+    </div></div>
+
+  <div class="card c-gpu"><h3>gpu <small>data + alerts</small></h3>
+    <div class="hw">NVIDIA RTX 2070 passed through to the VM.</div>
+    <div class="svc">
+      <b>ClickHouse</b><span>event store</span>
+      <b>Tempo</b><span>trace store, 30 days</span>
+      <b>vmalert</b><span>checks metrics against alert rules <i class="pill">floats</i></span>
+      <b>Alertmanager</b><span>sends alerts to Pushover <i class="pill">floats</i></span>
+    </div></div>
+
+  <div class="card c-ops"><h3>ops <small>build + deploy</small></h3>
+    <div class="hw">Only 2 CPU cores, so heavy CI queues up.</div>
+    <div class="svc">
+      <b>Atlantis</b><span>runs Terraform plan/apply from PR comments</span>
+      <b>act-runner</b><span>runs Gitea CI: builds images, deploys NixOS</span>
+      <b>tf · colmena</b><span>manual tools, for emergencies only</span>
+    </div></div>
+
+  <div class="card c-unraid"><h3>unraid <small>storage</small></h3>
+    <div class="hw">4 × 4 TB disks. Not managed by this repo. Never destroy.</div>
+    <div class="svc">
+      <b>backups</b><span>nightly copies, kept 30 days</span>
+      <b>NFS share</b><span>the registry's image storage, capped at 500 GB</span>
+    </div></div>
+
+  <div class="card c-inferno"><h3>inferno <small>MacBook</small></h3>
+    <div class="hw">M4 Max · 128 GB. Runs macOS, not NixOS. No Nomad.</div>
+    <div class="svc">
+      <b>oMLX</b><span>local LLMs on Apple's GPU, OpenAI-style API</span>
+      <b>Consul</b><span>joins the phone book so Caddy can find oMLX</span>
+      <b>Vault agent</b><span>pulls its own secrets</span>
+    </div></div>
+</div>
+<p class="note ok">Every machine also runs small helpers: node_exporter, cAdvisor and container-labels feed machine and container stats to VictoriaMetrics.</p>
+
+<!-- ================= REQUEST PATH ================= -->
+<h2>How your browser reaches an app</h2>
+<p class="sub">No app has a fixed address. Caddy looks each one up in Consul on the fly.</p>
+
+<div class="flow">
+  <div class="step" id="r1"><span class="n">1</span><b>You open grafana.homelab.local</b><p>From a device on Tailscale.</p></div>
+  <div class="step" id="r2"><span class="n">2</span><b>DNS answers caddy's Tailscale IP</b><p>Cloudflare holds the record, with its proxy <b>off</b>. That IP works only inside Tailscale.</p></div>
+  <div class="step" id="r3"><span class="n">3</span><b>Caddy asks Consul "where is grafana?"</b><p>Any app tagged <code>ingress</code> gets a hostname automatically.</p></div>
+  <div class="step" id="r4"><span class="n">4</span><b>The container answers</b><p>On runner, at a port Nomad picked.</p></div>
+</div>
+<x-arrow from="#r1" to="#r2"></x-arrow>
+<x-arrow from="#r2" to="#r3"></x-arrow>
+<x-arrow from="#r3" to="#r4"></x-arrow>
+<p class="note"><b>Hard rule:</b> nothing is ever reachable from the public internet. No Cloudflare proxy, no tunnel, no public hostname, even behind a login.</p>
+
+<!-- ================= SHIPPING ================= -->
+<h2>How a change goes live</h2>
+<p class="sub">Every change starts as a pull request on Gitea. Merging is the deploy. Running commands by hand is for emergencies.</p>
+
+<div class="lanes">
+  <div class="lane">
+    <h3>Apps, DNS, dashboards, secrets policy <span class="pill">Terraform</span></h3>
+    <div class="chain">
+      <div class="chip" id="t1">Pull request on Gitea</div>
+      <div class="chip" id="t2" style="--c:var(--ops)">Atlantis (ops) posts a plan<small>read it: it shows what gets replaced or destroyed</small></div>
+      <div class="chip" id="t3" style="--c:var(--ops)">You comment <code>atlantis apply -p &lt;project&gt;</code><small>one project at a time</small></div>
+      <div class="chip" id="t4" style="--c:var(--brain)">Nomad, Cloudflare, Grafana, Vault, Gitea, UniFi update<small>then merge</small></div>
+    </div>
+  </div>
+  <div class="lane">
+    <h3>The machines themselves <span class="pill">NixOS</span></h3>
+    <div class="chain">
+      <div class="chip" id="n1">Merge to master</div>
+      <div class="chip" id="n2" style="--c:var(--ops)">act-runner (ops) runs <code>nixos-apply</code></div>
+      <div class="chip" id="n3" style="--c:var(--ops)">colmena rebuilds each machine</div>
+      <div class="chip" id="n4" style="--c:var(--apps)">caddy, infra, runner, gpu updated<small>ops: run by hand after merge · inferno: updates itself</small></div>
+    </div>
+  </div>
+</div>
+<x-arrow from="#t1" to="#t2"></x-arrow><x-arrow from="#t2" to="#t3"></x-arrow><x-arrow from="#t3" to="#t4"></x-arrow>
+<x-arrow from="#n1" to="#n2"></x-arrow><x-arrow from="#n2" to="#n3"></x-arrow><x-arrow from="#n3" to="#n4"></x-arrow>
+
+<div class="flow" style="margin-top:22px">
+  <div class="step" id="i1"><b>New container image</b><p>Built by CI from a commit. Never from someone's working folder.</p></div>
+  <div class="step" id="i2"><b>Tagged + pushed</b><p>Tag looks like <code>2026.12.07.1</code>. Goes to the registry.</p></div>
+  <div class="step" id="i3"><b>Tag written to a file</b><p><code>service-versions.auto.tfvars.json</code>, by pull request.</p></div>
+  <div class="step" id="i4"><b>Atlantis deploys it</b><p>Same Terraform lane as above.</p></div>
+</div>
+<x-arrow from="#i1" to="#i2"></x-arrow><x-arrow from="#i2" to="#i3"></x-arrow><x-arrow from="#i3" to="#i4"></x-arrow>
+<p class="note ok">Twice a day, drift checks compare live state with master. A red run means someone changed something by hand.</p>
+
+<!-- ================= TELEMETRY ================= -->
+<h2>Where measurements go</h2>
+<p class="sub">Apps send to one collector. It splits the data into three stores. Grafana reads all three. Reading needs no password from inside Tailscale.</p>
+
+<div class="tele">
+  <div class="chip" id="m-apps" style="grid-row:2">Apps and services</div>
+  <div class="chip" id="m-otel" style="--c:var(--apps);grid-row:2;grid-column:2">OTel Collector<small>runner</small></div>
+  <div class="chip" id="m-vm" style="--c:var(--apps);grid-column:3;grid-row:1">VictoriaMetrics<small>metrics · runner</small></div>
+  <div class="chip" id="m-ch" style="--c:var(--data);grid-column:3;grid-row:2">ClickHouse<small>events · gpu</small></div>
+  <div class="chip" id="m-tempo" style="--c:var(--data);grid-column:3;grid-row:3">Tempo<small>traces · gpu</small></div>
+  <div class="chip" id="m-graf" style="--c:var(--apps);grid-column:4;grid-row:2">Grafana<small>dashboards</small></div>
+  <div class="chip" id="m-exp" style="grid-column:2;grid-row:1">Exporters on every machine</div>
+  <div class="chip" id="m-alert" style="--c:var(--data);grid-column:4;grid-row:1">vmalert → Alertmanager<small>→ Pushover → the MacBook</small></div>
+</div>
+<x-arrow from="#m-apps" to="#m-otel"></x-arrow>
+<x-arrow from="#m-otel" to="#m-vm"></x-arrow>
+<x-arrow from="#m-otel" to="#m-ch"></x-arrow>
+<x-arrow from="#m-otel" to="#m-tempo"></x-arrow>
+<x-arrow from="#m-exp" to="#m-vm">scraped</x-arrow>
+<x-arrow from="#m-vm" to="#m-graf"></x-arrow>
+<x-arrow from="#m-ch" to="#m-graf"></x-arrow>
+<x-arrow from="#m-tempo" to="#m-graf"></x-arrow>
+<x-arrow from="#m-vm" to="#m-alert" bend="-20">rules</x-arrow>
+
+<!-- ================= BACKUPS ================= -->
+<h2>Backups, every night</h2>
+<div class="bk">
+  <div class="step" id="b1"><span class="n">00:00</span><b>Snapshot locally</b><p>infra: Consul + Vault. runner: Gitea database + files, UISP. Kept 14 days.</p></div>
+  <div class="step" id="b2"><span class="n">00:30</span><b>Copy to Unraid</b><p>Kept 30 days. runner also copies to a second NAS (bigblox).</p></div>
+  <div class="step" id="b3"><span class="n">06:00</span><b>Health check</b><p>Confirms the copies are fresh.</p></div>
+  <div class="step" id="b4"><span class="n">!</span><b>Stale? Alert</b><p>Backup age is a metric, so a missed night pages.</p></div>
+</div>
+<x-arrow from="#b1" to="#b2"></x-arrow><x-arrow from="#b2" to="#b3"></x-arrow><x-arrow from="#b3" to="#b4"></x-arrow>
+
+<!-- ================= STARTUP ================= -->
+<h2>Start-up order</h2>
+<p class="sub">After a power cut the machines come back in this order. Each waits for the one before it.</p>
+<div class="flow">
+  <div class="step" id="s1" style="border-color:var(--brain)"><b>Consul</b><p>infra</p></div>
+  <div class="step" id="s2" style="border-color:var(--brain)"><b>Vault</b><p>unseals itself within ~2 min</p></div>
+  <div class="step" id="s3" style="border-color:var(--brain)"><b>Nomad server</b><p>infra</p></div>
+  <div class="step" id="s4" style="border-color:var(--apps)"><b>Nomad clients</b><p>runner, gpu, ops</p></div>
+  <div class="step" id="s5" style="border-color:var(--apps)"><b>Apps</b><p>containers start</p></div>
+</div>
+<x-arrow from="#s1" to="#s2"></x-arrow><x-arrow from="#s2" to="#s3"></x-arrow><x-arrow from="#s3" to="#s4"></x-arrow><x-arrow from="#s4" to="#s5"></x-arrow>
+
+</main>
+<script id="bro-draw">
+// bro draw: arrows that attach to the elements they connect, and SVG boxes that fit their contents.
+//
+//   <x-arrow from="#a" to="#b">label</x-arrow>
+//     Draws an arrow from the edge of #a to the edge of #b, wherever the two sit on the page.
+//     bend="40"          prefer a curve 40px to the left of the direction of travel (negative: to the right)
+//                        The arrow takes the curve nearest its bend (default: straight) that crosses no other
+//                        element, or the one that crosses fewest.
+//     heads="both|none"  arrowheads at both ends, or none (default: at the end only)
+//     The line takes `color`, `stroke-width` and `stroke-dasharray` from CSS; the label is any HTML.
+//
+//   <g data-fit="12"> <rect/> ...contents... </g>
+//     Sizes the group's rect to wrap the rest of the group, with the given padding (default 10).
+(() => {
+  const SVG = "http://www.w3.org/2000/svg";
+  const GAP = 6; // space between an arrow's end and the element it touches
+
+  const style = document.createElement("style");
+  style.textContent = `
+:where(x-arrow) { stroke-width: 1.75px; font-size: 0.8em; line-height: 1.25; }
+x-arrow { position: absolute; left: 0; top: 0; width: 0; height: 0; overflow: visible; pointer-events: none; display: block; }
+x-arrow > svg { position: absolute; left: 0; top: 0; overflow: visible; }
+x-arrow > .x-arrow-label { position: absolute; width: max-content; max-width: 16em; text-align: center;
+  padding: 1px 5px; border-radius: 4px; transform: translate(-50%, -50%); overflow-wrap: anywhere; box-sizing: border-box; }
+x-arrow > .x-arrow-label:empty { display: none; }
+x-arrow.x-arrow-broken > .x-arrow-label { transform: none; color: #b00020; background: #ffe9ec; font: 12px/1.4 ui-monospace, monospace; }
+`;
+  document.head.append(style);
+
+  // The nearest opaque background behind an element, so a label can sit on the line without the line showing through.
+  function backdrop(el) {
+    for (let node = el; node instanceof Element; node = node.parentElement) {
+      const color = getComputedStyle(node).backgroundColor;
+      if (color && !/rgba\(.*,\s*0\)$|transparent/.test(color)) return color;
+    }
+    return "white";
+  }
+
+  function setup(arrow) {
+    const label = document.createElement("span");
+    label.className = "x-arrow-label";
+    label.append(...arrow.childNodes);
+    const svg = document.createElementNS(SVG, "svg");
+    svg.setAttribute("width", "1");
+    svg.setAttribute("height", "1");
+    const line = document.createElementNS(SVG, "path");
+    line.setAttribute("fill", "none");
+    line.setAttribute("stroke", "currentColor");
+    const heads = document.createElementNS(SVG, "path");
+    heads.setAttribute("fill", "currentColor");
+    heads.setAttribute("stroke", "none");
+    svg.append(line, heads);
+    arrow.append(svg, label);
+    label.style.background = backdrop(arrow.parentElement);
+    return { arrow, label, line, heads };
+  }
+
+  // A target's box in the arrow's coordinates. The arrow sits at its containing block's origin,
+  // so its own position is the origin every other point is measured from.
+  function shapeOf(el, origin) {
+    const r = el.getBoundingClientRect();
+    const radius = getComputedStyle(el).borderTopLeftRadius || "0px";
+    const round =
+      el instanceof SVGCircleElement || el instanceof SVGEllipseElement ||
+      (radius.endsWith("%") ? parseFloat(radius) >= 50 : Math.abs(r.width - r.height) < 2 && parseFloat(radius) >= r.width / 2 - 1);
+    return { cx: r.left + r.width / 2 - origin.left, cy: r.top + r.height / 2 - origin.top, hw: r.width / 2, hh: r.height / 2, round };
+  }
+
+  // Where a ray from the shape's centre, heading along (dx, dy), leaves the shape - then GAP further out.
+  function edge(s, dx, dy) {
+    const len = Math.hypot(dx, dy) || 1;
+    const ux = dx / len, uy = dy / len;
+    const t = s.round
+      ? 1 / Math.hypot(ux / s.hw, uy / s.hh)
+      : Math.min(ux ? s.hw / Math.abs(ux) : Infinity, uy ? s.hh / Math.abs(uy) : Infinity);
+    return { x: s.cx + ux * (t + GAP), y: s.cy + uy * (t + GAP) };
+  }
+
+  // A filled arrowhead with its tip at `tip`, pointing along (ux, uy).
+  function head(tip, ux, uy, size) {
+    const bx = tip.x - ux * size, by = tip.y - uy * size, w = size * 0.42;
+    return `M${tip.x},${tip.y} L${bx - uy * w},${by + ux * w} L${bx + uy * w},${by - ux * w} Z`;
+  }
+
+  // The part of the quadratic curve p0-c-p2 between parameters t0 and t1, as a quadratic of its own (blossoming),
+  // so a trimmed line still lies exactly on the curve the arrow describes.
+  function segment(p0, c, p2, t0, t1) {
+    const at = (t) => ({
+      x: (1 - t) ** 2 * p0.x + 2 * (1 - t) * t * c.x + t ** 2 * p2.x,
+      y: (1 - t) ** 2 * p0.y + 2 * (1 - t) * t * c.y + t ** 2 * p2.y,
+    });
+    const k0 = (1 - t0) * (1 - t1), k1 = (1 - t0) * t1 + t0 * (1 - t1), k2 = t0 * t1;
+    const s = at(t0), e = at(t1);
+    return `M${s.x},${s.y} Q${k0 * p0.x + k1 * c.x + k2 * p2.x},${k0 * p0.y + k1 * c.y + k2 * p2.y} ${e.x},${e.y}`;
+  }
+
+  function unit(dx, dy) {
+    const len = Math.hypot(dx, dy) || 1;
+    return [dx / len, dy / len];
+  }
+
+  function broken(a, message) {
+    a.arrow.classList.add("x-arrow-broken");
+    a.label.textContent = `x-arrow: ${message}`;
+    a.line.setAttribute("d", "");
+    a.heads.setAttribute("d", "");
+    console.error(`x-arrow: ${message}`, a.arrow);
+  }
+
+  function target(a, name) {
+    const selector = a.arrow.getAttribute(name);
+    try {
+      return document.querySelector(selector) ?? `nothing matches ${name}="${selector}"`;
+    } catch {
+      return `${name}="${selector}" is not a CSS selector`;
+    }
+  }
+
+  // The curve between two shapes for a bend: its ends on the shapes' edges and its control point.
+  function curve(sa, sb, bend) {
+    // The left normal of the centre line: up for a left-to-right arrow. A positive bend bulges this way.
+    const [ux, uy] = unit(sb.cx - sa.cx, sb.cy - sa.cy);
+    const nx = uy, ny = -ux;
+    // A quadratic curve's apex sits halfway to its control point, so the control point is 2 * bend out.
+    const guide = { x: (sa.cx + sb.cx) / 2 + nx * 2 * bend, y: (sa.cy + sb.cy) / 2 + ny * 2 * bend };
+    const start = edge(sa, guide.x - sa.cx, guide.y - sa.cy);
+    const end = edge(sb, guide.x - sb.cx, guide.y - sb.cy);
+    return { start, end, ctrl: { x: (start.x + end.x) / 2 + nx * 2 * bend, y: (start.y + end.y) / 2 + ny * 2 * bend } };
+  }
+
+  // How many of the blocking elements the curve passes through, sampled along its length.
+  function crossings({ start, end, ctrl }, origin, blocking) {
+    const hit = new Set();
+    for (let i = 1; i < 32; i++) {
+      const t = i / 32;
+      const x = origin.left + (1 - t) ** 2 * start.x + 2 * (1 - t) * t * ctrl.x + t ** 2 * end.x;
+      const y = origin.top + (1 - t) ** 2 * start.y + 2 * (1 - t) * t * ctrl.y + t ** 2 * end.y;
+      for (const o of blocking) {
+        if (x > o.rect.left + 2 && x < o.rect.right - 2 && y > o.rect.top + 2 && y < o.rect.bottom - 2) hit.add(o.el);
+      }
+    }
+    return hit.size;
+  }
+
+  function place(a) {
+    const from = target(a, "from"), to = target(a, "to");
+    for (const end of [from, to]) if (typeof end === "string") return broken(a, end);
+    const heads = a.arrow.getAttribute("heads") ?? "end";
+    if (!["end", "both", "none"].includes(heads)) return broken(a, `heads="${heads}" must be end, both or none`);
+    const given = a.arrow.getAttribute("bend");
+    if (given !== null && Number.isNaN(Number(given))) return broken(a, `bend="${given}" is not a number`);
+
+    const origin = a.arrow.getBoundingClientRect();
+    const sa = shapeOf(from, origin), sb = shapeOf(to, origin);
+    // What the line must not cross: other elements and labels, but not the two ends, what they hold, or what holds them.
+    const blocking = obstacles.filter((o) => o.owner !== a.arrow && !o.el.contains(from) && !o.el.contains(to) &&
+      !o.el.contains(a.arrow) && !from.contains(o.el) && !to.contains(o.el));
+    // The candidates run from the preferred bend to wider curves on alternating sides; the arrow takes the first that
+    // crosses nothing, or the one crossing least.
+    const preferred = Number(given ?? 0);
+    const bends = [0, 30, -30, 60, -60, 100, -100, 150, -150].map((offset) => preferred + offset);
+    const routes = bends.map((bend) => ({ bend, ...curve(sa, sb, bend) }))
+      .map((route) => ({ ...route, crossings: crossings(route, origin, blocking) }));
+    const { bend, start, end, ctrl } = routes.find((r) => r.crossings === 0) ??
+      routes.reduce((best, r) => (r.crossings < best.crossings ? r : best));
+
+    const size = 5 + 2.5 * parseFloat(getComputedStyle(a.arrow).strokeWidth || "1.75");
+    // The line stops under each arrowhead's base; the trim is a share of the curve's length (chord-and-polygon estimate).
+    const length = (Math.hypot(end.x - start.x, end.y - start.y) + Math.hypot(ctrl.x - start.x, ctrl.y - start.y) + Math.hypot(end.x - ctrl.x, end.y - ctrl.y)) / 2;
+    const trim = Math.min(0.45, (size * 0.8) / length);
+    const endHead = heads === "none" ? "" : head(end, ...unit(end.x - ctrl.x, end.y - ctrl.y), size);
+    const startHead = heads === "both" ? head(start, ...unit(start.x - ctrl.x, start.y - ctrl.y), size) : "";
+    a.line.setAttribute("d", segment(start, ctrl, end, startHead ? trim : 0, endHead ? 1 - trim : 1));
+    a.heads.setAttribute("d", `${endHead} ${startHead}`.trim());
+
+    // The label sits beside the curve, clear of the line by its own half-size. It tries the middle first, on the outer
+    // side of the bend and then the inner, then points further along; it takes the first spot that covers no other
+    // element or label, or the spot that covers least.
+    const [cx, cy] = unit(end.x - start.x, end.y - start.y);
+    // A label along a mostly horizontal line wraps to the line's length, so it stays between the two ends.
+    const chord = Math.hypot(end.x - start.x, end.y - start.y);
+    // It never wraps narrower than its longest word, so words stay whole, unless that word is longer than 8em (a URL, say).
+    a.label.style.maxWidth = "";
+    a.label.style.overflowWrap = "normal";
+    a.label.style.width = "min-content";
+    const word = Math.min(a.label.offsetWidth, 8 * parseFloat(getComputedStyle(a.label).fontSize));
+    a.label.style.overflowWrap = a.label.style.width = "";
+    a.label.style.maxWidth = Math.abs(cx) > 0.7 ? `${Math.max(chord - 8, word)}px` : "";
+    const w = a.label.offsetWidth, h = a.label.offsetHeight;
+    const outer = bend < 0 ? -1 : 1;
+    const spots = [0.5, 0.35, 0.65, 0.25, 0.75].flatMap((t) => [outer, -outer].map((side) => {
+      const px = (1 - t) ** 2 * start.x + 2 * (1 - t) * t * ctrl.x + t ** 2 * end.x;
+      const py = (1 - t) ** 2 * start.y + 2 * (1 - t) * t * ctrl.y + t ** 2 * end.y;
+      const [tx, ty] = unit((1 - t) * (ctrl.x - start.x) + t * (end.x - ctrl.x), (1 - t) * (ctrl.y - start.y) + t * (end.y - ctrl.y));
+      const lx = ty * side, ly = -tx * side;
+      const clear = Math.abs(lx) * w / 2 + Math.abs(ly) * h / 2 + 3;
+      return { x: px + lx * clear, y: py + ly * clear };
+    }));
+    const covered = (spot) => {
+      const box = { left: origin.left + spot.x - w / 2, top: origin.top + spot.y - h / 2, right: origin.left + spot.x + w / 2, bottom: origin.top + spot.y + h / 2 };
+      return obstacles
+        .filter((o) => o.owner !== a.arrow && !o.el.contains(from) && !o.el.contains(to) && !o.el.contains(a.arrow))
+        .reduce((area, o) => area + overlap(o.rect, box), 0);
+    };
+    const scored = spots.map((spot) => ({ spot, area: covered(spot) }));
+    const { spot } = scored.find((s) => s.area === 0) ?? scored.reduce((best, s) => (s.area < best.area ? s : best));
+    a.label.style.left = `${spot.x}px`;
+    a.label.style.top = `${spot.y}px`;
+    obstacles.push({ el: a.label, owner: a.arrow, rect: a.label.getBoundingClientRect() });
+  }
+
+  // The area two boxes share.
+  function overlap(r, s) {
+    return Math.max(0, Math.min(r.right, s.right) - Math.max(r.left, s.left)) * Math.max(0, Math.min(r.bottom, s.bottom) - Math.max(r.top, s.top));
+  }
+
+  // Everything a label could cover: every element with an area, outside the arrows themselves. Placed labels join as they land.
+  let obstacles = [];
+  function survey() {
+    obstacles = [...document.body.querySelectorAll("*")]
+      .filter((el) => !el.closest("x-arrow") && !(el instanceof HTMLScriptElement) && !(el instanceof HTMLStyleElement))
+      .map((el) => ({ el, owner: null, rect: el.getBoundingClientRect() }))
+      .filter((o) => o.rect.width > 0 && o.rect.height > 0);
+  }
+
+  function fit(g) {
+    const rect = g.querySelector(":scope > rect");
+    if (!rect) return console.error("data-fit: the group has no rect child to size", g);
+    const pad = g.dataset.fit === "" ? 10 : Number(g.dataset.fit);
+    const boxes = [...g.children].filter((c) => c !== rect && c instanceof SVGGraphicsElement).map((c) => c.getBBox());
+    if (boxes.length === 0) return console.error("data-fit: the group has nothing besides its rect to wrap", g);
+    const x = Math.min(...boxes.map((b) => b.x)), y = Math.min(...boxes.map((b) => b.y));
+    const right = Math.max(...boxes.map((b) => b.x + b.width)), bottom = Math.max(...boxes.map((b) => b.y + b.height));
+    rect.setAttribute("x", x - pad);
+    rect.setAttribute("y", y - pad);
+    rect.setAttribute("width", right - x + 2 * pad);
+    rect.setAttribute("height", bottom - y + 2 * pad);
+  }
+
+  const arrows = [...document.querySelectorAll("x-arrow")].map(setup);
+  function draw() {
+    document.querySelectorAll("g[data-fit]").forEach(fit);
+    survey();
+    arrows.forEach(place);
+  }
+  let frame = 0;
+  function redraw() {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(draw);
+  }
+  draw();
+  addEventListener("load", redraw);
+  addEventListener("resize", redraw);
+  document.fonts.ready.then(redraw);
+  new ResizeObserver(redraw).observe(document.body);
+})();
+</script>
+</body>
+</html>

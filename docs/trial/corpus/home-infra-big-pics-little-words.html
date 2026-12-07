@@ -1,0 +1,486 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The homelab, at a glance</title>
+<style>
+  :root{
+    --paper:#f5f1e8; --card:#fffdf8; --ink:#1f1c17; --mute:#6b6458; --line:#d9d1c1;
+    --infra:#6a4bd6; --caddy:#0e9384; --runner:#2c6be0; --gpu:#e0702a; --ops:#3f8f3a;
+    --nas:#8b6a3a; --mac:#c23d78; --no:#cf3030;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);
+    font:17px/1.5 ui-sans-serif,-apple-system,"Segoe UI",Inter,Helvetica,Arial,sans-serif}
+  main{max-width:1180px;margin:0 auto;padding:56px 28px 96px}
+  h1{font-size:54px;line-height:1.02;letter-spacing:-.02em;margin:0 0 14px;font-weight:800}
+  h2{font-size:30px;letter-spacing:-.01em;margin:84px 0 6px;font-weight:800}
+  .lede{font-size:21px;color:var(--mute);max-width:760px;margin:0}
+  .sub{color:var(--mute);margin:0 0 26px;max-width:760px}
+  code,.mono{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:.86em}
+  .kicker{text-transform:uppercase;letter-spacing:.14em;font-size:12px;font-weight:700;color:var(--mute)}
+
+  /* stat strip */
+  .stats{display:flex;gap:36px;margin:30px 0 0;flex-wrap:wrap}
+  .stat b{display:block;font-size:38px;line-height:1;font-weight:800}
+  .stat span{color:var(--mute);font-size:14px}
+
+  /* map */
+  .map{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:18px;margin-top:34px;
+    box-shadow:0 1px 0 #fff inset,0 20px 40px -28px rgba(60,40,10,.35)}
+  .map svg{width:100%;height:auto;display:block}
+  .box{font-size:13px;line-height:1.3;color:var(--ink);height:100%;padding:10px 12px}
+  .box h4{margin:0;font-size:17px;font-weight:800;display:flex;align-items:baseline;gap:8px}
+  .box h4 small{font-weight:500;color:var(--mute);font-size:12px;font-family:ui-monospace,Menlo,monospace}
+  .box p{margin:2px 0 6px;color:var(--mute)}
+  .chips{display:flex;flex-wrap:wrap;gap:5px}
+  .chip{background:#fff;border:1px solid var(--line);border-radius:999px;padding:2px 9px;font-size:12.5px;white-space:nowrap}
+  .chip.k{color:#fff;border:0}
+  .legend{display:flex;gap:26px;flex-wrap:wrap;color:var(--mute);font-size:14px;margin:12px 6px 2px}
+  .legend i{display:inline-block;width:30px;height:0;border-top:3px solid;vertical-align:middle;margin-right:8px}
+
+  /* journey */
+  .journey{display:grid;grid-template-columns:repeat(5,1fr);gap:0;margin-top:8px;position:relative}
+  .step{padding:0 14px 0 0;position:relative}
+  .step .n{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:20px;color:#fff;position:relative;z-index:1}
+  .step:not(:last-child)::after{content:"";position:absolute;left:46px;right:0;top:22px;border-top:3px dotted var(--line)}
+  .step h3{margin:14px 0 4px;font-size:18px}
+  .step p{margin:0;color:var(--mute);font-size:15px}
+
+  /* machine cards */
+  .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:18px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px 20px 18px;border-top:7px solid var(--c)}
+  .card header{display:flex;gap:14px;align-items:center;margin-bottom:8px}
+  .card header svg{flex:none}
+  .card h3{margin:0;font-size:22px}
+  .card .ip{font-family:ui-monospace,Menlo,monospace;font-size:13px;color:var(--mute)}
+  .card .job{font-size:16px;margin:4px 0 12px}
+  .card ul{margin:0;padding:0;list-style:none}
+  .card li{padding:6px 0;border-top:1px solid #eee6d6;display:flex;justify-content:space-between;gap:12px;font-size:15px}
+  .card li span{color:var(--mute);text-align:right;font-size:13.5px}
+
+  /* brain */
+  .trio{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+  .tri{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px}
+  .tri .big{font-size:40px;line-height:1}
+  .tri h3{margin:10px 0 4px;font-size:22px}
+  .tri p{margin:0;color:var(--mute)}
+  .tri .eg{margin-top:12px;font-size:14px;background:#f3eee2;border-radius:10px;padding:8px 10px;color:var(--ink)}
+
+  /* lanes */
+  .lane{display:grid;grid-template-columns:200px 1fr;gap:20px;align-items:center;padding:20px 0;border-top:1px solid var(--line)}
+  .lane:first-of-type{border-top:0}
+  .lane .what b{display:block;font-size:19px}
+  .lane .what span{color:var(--mute);font-size:14px}
+  .flow{display:flex;align-items:center;gap:0;flex-wrap:wrap}
+  .pill{background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:9px 13px;font-size:15px;line-height:1.25}
+  .pill small{display:block;color:var(--mute);font-size:12.5px}
+  .pill.end{border-color:var(--ink);font-weight:700}
+  .arr{width:34px;text-align:center;color:var(--mute);font-size:20px}
+  .note{margin-top:8px;font-size:14px;color:var(--mute)}
+
+  /* rules */
+  .rules{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  .rule{border-radius:18px;padding:24px;background:#2a221b;color:#f7efe3}
+  .rule h3{margin:6px 0 8px;font-size:22px}
+  .rule p{margin:0 0 8px;color:#d9cdb9}
+  .rule .x{color:#ff8a7a;font-weight:700}
+  .rule .ok{color:#9fe0a0;font-weight:700}
+
+  /* boot */
+  .boot{display:flex;align-items:stretch;gap:0;flex-wrap:wrap}
+  .boot .pill{min-width:150px}
+  .boot .arr{align-self:center}
+
+  /* words */
+  dl.words{display:grid;grid-template-columns:150px 1fr;gap:10px 22px;margin:0}
+  dl.words dt{font-weight:800}
+  dl.words dd{margin:0;color:var(--mute)}
+
+  footer{margin-top:80px;color:var(--mute);font-size:13px;border-top:1px solid var(--line);padding-top:16px}
+  @media (max-width:860px){.journey{grid-template-columns:1fr 1fr}.trio,.rules{grid-template-columns:1fr}.lane{grid-template-columns:1fr}h1{font-size:40px}}
+</style>
+</head>
+<body>
+<main>
+
+<div class="kicker">home-infra · December 2026</div>
+<h1>The homelab, at a glance</h1>
+<p class="lede">One physical server runs five virtual machines. A MacBook and a NAS join them. Everything is private: you reach it only over Tailscale, at <b>&lt;name&gt;.homelab.local</b>.</p>
+
+<div class="stats">
+  <div class="stat"><b>1</b><span>Proxmox server</span></div>
+  <div class="stat"><b>5</b><span>NixOS VMs on it</span></div>
+  <div class="stat"><b>+2</b><span>NAS · MacBook</span></div>
+  <div class="stat"><b>~20</b><span>app jobs run by Nomad</span></div>
+  <div class="stat"><b>0</b><span>doors to the public internet</span></div>
+</div>
+
+<!-- ============ THE MAP ============ -->
+<div class="map">
+<svg viewBox="0 0 1130 730" role="img" aria-label="Map of the homelab machines and how traffic flows between them">
+  <defs>
+    <marker id="a-teal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#0e9384"/></marker>
+    <marker id="a-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#6b6458"/></marker>
+    <marker id="a-nas" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8b6a3a"/></marker>
+    <marker id="a-inf" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#6a4bd6"/></marker>
+    <pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="8" stroke="#cf3030" stroke-width="2" opacity=".35"/></pattern>
+  </defs>
+
+  <!-- Proxmox frame -->
+  <rect x="232" y="16" width="700" height="700" rx="22" fill="#f8f4ea" stroke="#cfc4ae" stroke-width="2" stroke-dasharray="2 0"/>
+  <g transform="translate(252,40)">
+    <rect width="26" height="34" rx="4" fill="#3b352c"/><rect x="5" y="6" width="16" height="3" rx="1.5" fill="#9fe0a0"/><rect x="5" y="13" width="16" height="3" rx="1.5" fill="#8a8173"/><rect x="5" y="20" width="16" height="3" rx="1.5" fill="#8a8173"/>
+    <text x="36" y="14" font-size="15" font-weight="800" fill="#1f1c17">Proxmox server</text>
+    <text x="36" y="31" font-size="12" fill="#6b6458" font-family="ui-monospace,Menlo,monospace">10.100.10.178 · one box</text>
+  </g>
+
+  <!-- Public internet: blocked -->
+  <rect x="14" y="30" width="196" height="100" rx="14" fill="url(#hatch)" stroke="#cf3030" stroke-width="2"/>
+  <text x="112" y="66" text-anchor="middle" font-size="16" font-weight="800" fill="#cf3030">Public internet</text>
+  <text x="112" y="88" text-anchor="middle" font-size="13" fill="#7a2a2a">no route in. Ever.</text>
+  <text x="112" y="108" text-anchor="middle" font-size="12" fill="#7a2a2a">no tunnels, no proxies</text>
+  <line x1="210" y1="80" x2="226" y2="80" stroke="#cf3030" stroke-width="3"/>
+  <g stroke="#cf3030" stroke-width="4" stroke-linecap="round"><line x1="220" y1="70" x2="238" y2="90"/><line x1="238" y1="70" x2="220" y2="90"/></g>
+
+  <!-- Cloudflare DNS -->
+  <rect x="14" y="160" width="196" height="110" rx="14" fill="#fff" stroke="#d9d1c1" stroke-width="1.5"/>
+  <g transform="translate(26,174)"><path d="M8 22a8 8 0 0 1 2-15.6A11 11 0 0 1 31 9a7 7 0 0 1 1 13.9z" fill="#f38020"/></g>
+  <text x="66" y="192" font-size="15" font-weight="800">Cloudflare DNS</text>
+  <text x="26" y="218" font-size="12.5" fill="#6b6458">Only answers "where is it?"</text>
+  <text x="26" y="236" font-size="12.5" fill="#6b6458">Points every name at caddy's</text>
+  <text x="26" y="254" font-size="12.5" fill="#6b6458">private Tailscale address.</text>
+
+  <!-- You -->
+  <rect x="14" y="330" width="196" height="140" rx="14" fill="#fff" stroke="#1f1c17" stroke-width="2"/>
+  <g transform="translate(70,346)">
+    <rect x="8" y="0" width="68" height="44" rx="4" fill="#2a2620"/><rect x="13" y="5" width="58" height="34" rx="2" fill="#7fd3c7"/>
+    <path d="M0 48h84l-6 6H6z" fill="#2a2620"/>
+  </g>
+  <text x="112" y="424" text-anchor="middle" font-size="16" font-weight="800">You</text>
+  <text x="112" y="444" text-anchor="middle" font-size="12.5" fill="#6b6458">any device on Tailscale</text>
+  <text x="112" y="460" text-anchor="middle" font-size="12" fill="#6b6458" font-family="ui-monospace,Menlo,monospace">grafana.homelab.local</text>
+  <path d="M112 330 V 272" stroke="#6b6458" stroke-width="1.5" stroke-dasharray="4 4" marker-end="url(#a-ink)"/>
+  <text x="120" y="306" font-size="12" fill="#6b6458">① look up name</text>
+
+  <!-- inferno -->
+  <rect x="14" y="560" width="196" height="150" rx="14" fill="#fff" stroke="#c23d78" stroke-width="2"/>
+  <foreignObject x="14" y="560" width="196" height="150"><div xmlns="http://www.w3.org/1999/xhtml" class="box">
+    <h4 style="color:#c23d78">inferno</h4>
+    <p>MacBook Pro M4 Max, 128 GB. Not in Proxmox. Runs local AI models.</p>
+    <div class="chips"><span class="chip">oMLX</span><span class="chip">Consul</span><span class="chip">Vault agent</span></div>
+  </div></foreignObject>
+
+  <!-- caddy -->
+  <rect x="258" y="300" width="166" height="200" rx="14" fill="#e3f4f1" stroke="#0e9384" stroke-width="2.5"/>
+  <foreignObject x="258" y="300" width="166" height="200"><div xmlns="http://www.w3.org/1999/xhtml" class="box">
+    <h4 style="color:#0e9384">caddy <small>.219</small></h4>
+    <p>The front door. Adds HTTPS, then forwards each name to the right app.</p>
+    <div class="chips"><span class="chip k" style="background:#0e9384">Caddy</span><span class="chip">consul-template</span></div>
+  </div></foreignObject>
+
+  <!-- You -> caddy -->
+  <path d="M210 400 H 254" stroke="#0e9384" stroke-width="5" marker-end="url(#a-teal)"/>
+  <text x="222" y="388" font-size="12" font-weight="700" fill="#0e9384">②</text>
+
+  <!-- infra -->
+  <rect x="468" y="52" width="430" height="104" rx="14" fill="#efeafd" stroke="#6a4bd6" stroke-width="2.5"/>
+  <foreignObject x="468" y="52" width="430" height="104"><div xmlns="http://www.w3.org/1999/xhtml" class="box">
+    <h4 style="color:#6a4bd6">infra <small>.217</small></h4>
+    <p>The control plane. Knows what runs where, holds the secrets, decides placement.</p>
+    <div class="chips"><span class="chip k" style="background:#6a4bd6">Consul · directory</span><span class="chip k" style="background:#6a4bd6">Vault · secrets</span><span class="chip k" style="background:#6a4bd6">Nomad · scheduler</span></div>
+  </div></foreignObject>
+
+  <!-- runner -->
+  <rect x="468" y="182" width="430" height="166" rx="14" fill="#e8f0fd" stroke="#2c6be0" stroke-width="2.5"/>
+  <foreignObject x="468" y="182" width="430" height="166"><div xmlns="http://www.w3.org/1999/xhtml" class="box">
+    <h4 style="color:#2c6be0">runner <small>.208</small></h4>
+    <p>The workhorse. Most apps live here, as Docker containers.</p>
+    <div class="chips">
+      <span class="chip">Gitea · code</span><span class="chip">Image registry</span><span class="chip">VictoriaMetrics</span><span class="chip">Grafana</span>
+      <span class="chip">OTel collector</span><span class="chip">Homer</span><span class="chip">UISP</span><span class="chip">cc-nerf-buster</span><span class="chip">slopspot jobs</span>
+    </div>
+  </div></foreignObject>
+
+  <!-- gpu -->
+  <rect x="468" y="364" width="430" height="110" rx="14" fill="#fdeee3" stroke="#e0702a" stroke-width="2.5"/>
+  <foreignObject x="468" y="364" width="430" height="110"><div xmlns="http://www.w3.org/1999/xhtml" class="box">
+    <h4 style="color:#e0702a">gpu <small>.218</small></h4>
+    <p>Has an RTX 2070. Today it holds the trace and event stores, and the alerting.</p>
+    <div class="chips"><span class="chip">ClickHouse</span><span class="chip">Tempo</span><span class="chip">Alertmanager</span><span class="chip">vmalert</span></div>
+  </div></foreignObject>
+
+  <!-- ops -->
+  <rect x="468" y="490" width="430" height="100" rx="14" fill="#e9f5e7" stroke="#3f8f3a" stroke-width="2.5"/>
+  <foreignObject x="468" y="490" width="430" height="100"><div xmlns="http://www.w3.org/1999/xhtml" class="box">
+    <h4 style="color:#3f8f3a">ops <small>.181</small></h4>
+    <p>Builds and deploys. CI and Terraform run here.</p>
+    <div class="chips"><span class="chip">Atlantis · Terraform</span><span class="chip">act-runner · CI</span><span class="chip">colmena</span></div>
+  </div></foreignObject>
+
+  <!-- unraid -->
+  <rect x="468" y="610" width="430" height="92" rx="14" fill="#f4ede1" stroke="#8b6a3a" stroke-width="2.5"/>
+  <foreignObject x="468" y="610" width="430" height="92"><div xmlns="http://www.w3.org/1999/xhtml" class="box">
+    <h4 style="color:#8b6a3a">unraid <small>.201</small></h4>
+    <p>The NAS. 4 × 4 TB disks, ~11 TB usable. Backups land here. Hand-managed.</p>
+  </div></foreignObject>
+
+  <!-- caddy fan-out -->
+  <g fill="none" stroke="#0e9384" stroke-width="2.5">
+    <path d="M424 360 C 446 360, 446 265, 464 265" marker-end="url(#a-teal)"/>
+    <path d="M424 410 C 446 410, 446 419, 464 419" marker-end="url(#a-teal)"/>
+    <path d="M424 450 C 446 450, 446 540, 464 540" marker-end="url(#a-teal)"/>
+    <path d="M330 500 C 330 600, 260 635, 214 635" marker-end="url(#a-teal)"/>
+  </g>
+  <text x="340" y="530" font-size="12" font-weight="700" fill="#0e9384">③ forward by name</text>
+
+  <!-- infra -> workers: scheduling -->
+  <g stroke="#6a4bd6" stroke-width="2" stroke-dasharray="5 4" fill="none">
+    <path d="M898 104 H 912 V 540 H 902" marker-end="url(#a-inf)"/>
+    <path d="M912 265 H 902" marker-end="url(#a-inf)"/>
+    <path d="M912 419 H 902" marker-end="url(#a-inf)"/>
+  </g>
+  <text x="922" y="330" font-size="12" fill="#6a4bd6" font-weight="700" transform="rotate(90 922 330)">Nomad tells each VM what to run</text>
+
+  <!-- backups -->
+  <path d="M468 330 H 452 V 656 H 464" stroke="#8b6a3a" stroke-width="2.5" fill="none" stroke-dasharray="1 5" stroke-linecap="round" marker-end="url(#a-nas)"/>
+  <text x="446" y="640" font-size="12" font-weight="700" fill="#8b6a3a" text-anchor="end">nightly</text>
+  <text x="446" y="655" font-size="12" font-weight="700" fill="#8b6a3a" text-anchor="end">backups</text>
+
+  <!-- offsite -->
+  <rect x="946" y="610" width="172" height="92" rx="14" fill="#fff" stroke="#8b6a3a" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text x="1032" y="644" text-anchor="middle" font-size="15" font-weight="800" fill="#8b6a3a">bigblox</text>
+  <text x="1032" y="664" text-anchor="middle" font-size="12.5" fill="#6b6458">second copy of</text>
+  <text x="1032" y="680" text-anchor="middle" font-size="12.5" fill="#6b6458">runner's backups</text>
+  <path d="M898 656 H 942" stroke="#8b6a3a" stroke-width="2" stroke-dasharray="1 5" stroke-linecap="round" fill="none" marker-end="url(#a-nas)"/>
+</svg>
+<div class="legend">
+  <span><i style="border-color:#0e9384"></i>web traffic (always HTTPS, always over Tailscale)</span>
+  <span><i style="border-color:#6a4bd6;border-top-style:dashed"></i>control: what to run, where</span>
+  <span><i style="border-color:#8b6a3a;border-top-style:dotted"></i>backups</span>
+</div>
+</div>
+
+<!-- ============ JOURNEY ============ -->
+<h2>What happens when you open a page</h2>
+<p class="sub">Say you type <b>grafana.homelab.local</b>. Five hops, all private.</p>
+<div class="journey">
+  <div class="step"><div class="n" style="background:#1f1c17">1</div><h3>Look up</h3><p>Cloudflare answers with caddy's Tailscale address. From outside the tailnet that address leads nowhere.</p></div>
+  <div class="step"><div class="n" style="background:#0e9384">2</div><h3>Travel</h3><p>Tailscale carries you, encrypted, to caddy.</p></div>
+  <div class="step"><div class="n" style="background:#0e9384">3</div><h3>Ask Consul</h3><p>Caddy checks Consul: "who answers to <i>grafana</i>?" Consul knows the VM and port.</p></div>
+  <div class="step"><div class="n" style="background:#2c6be0">4</div><h3>Forward</h3><p>Caddy passes the request to Grafana's container on runner.</p></div>
+  <div class="step"><div class="n" style="background:#2c6be0">5</div><h3>Answer</h3><p>The page comes back the same way, under a real HTTPS certificate.</p></div>
+</div>
+<p class="note">At home on the LAN, the router answers step 1 with caddy's LAN address instead. Same caddy, same result.</p>
+
+<!-- ============ MACHINES ============ -->
+<h2>Each machine, and its job</h2>
+<p class="sub">Every VM runs NixOS. Its whole setup is a file in <code>machines/&lt;name&gt;/</code>, so a VM can be rebuilt from scratch.</p>
+<div class="cards">
+
+  <div class="card" style="--c:var(--infra)">
+    <header>
+      <svg width="44" height="44" viewBox="0 0 44 44"><circle cx="22" cy="22" r="20" fill="#efeafd"/><circle cx="22" cy="22" r="6" fill="#6a4bd6"/><g stroke="#6a4bd6" stroke-width="2.5"><line x1="22" y1="16" x2="22" y2="6"/><line x1="16" y1="25" x2="8" y2="31"/><line x1="28" y1="25" x2="36" y2="31"/></g><g fill="#6a4bd6"><circle cx="22" cy="6" r="3"/><circle cx="8" cy="31" r="3"/><circle cx="36" cy="31" r="3"/></g></svg>
+      <div><h3>infra</h3><div class="ip">VM 100 · 10.100.10.217</div></div>
+    </header>
+    <div class="job">Control plane. Starts first; everything else waits for it.</div>
+    <ul>
+      <li>Consul server<span>directory of every service</span></li>
+      <li>Vault<span>passwords and keys</span></li>
+      <li>Nomad server<span>decides what runs where</span></li>
+      <li>Snapshots<span>Consul + Vault, daily</span></li>
+    </ul>
+  </div>
+
+  <div class="card" style="--c:var(--caddy)">
+    <header>
+      <svg width="44" height="44" viewBox="0 0 44 44"><circle cx="22" cy="22" r="20" fill="#e3f4f1"/><rect x="13" y="19" width="18" height="14" rx="3" fill="#0e9384"/><path d="M16 19v-4a6 6 0 0 1 12 0v4" fill="none" stroke="#0e9384" stroke-width="3"/></svg>
+      <div><h3>caddy</h3><div class="ip">VM 105 · 10.100.10.219</div></div>
+    </header>
+    <div class="job">Front door. Every <code>*.homelab.local</code> request enters here.</div>
+    <ul>
+      <li>Caddy<span>HTTPS certs + forwarding</span></li>
+      <li>consul-template<span>rewrites the routes from Consul</span></li>
+    </ul>
+    <p class="note">A new site needs no Caddy edit. Tag the app <code>ingress</code> and caddy picks it up.</p>
+  </div>
+
+  <div class="card" style="--c:var(--runner)">
+    <header>
+      <svg width="44" height="44" viewBox="0 0 44 44"><circle cx="22" cy="22" r="20" fill="#e8f0fd"/><g fill="#2c6be0"><rect x="10" y="22" width="7" height="6" rx="1"/><rect x="18" y="22" width="7" height="6" rx="1"/><rect x="26" y="22" width="7" height="6" rx="1"/><rect x="14" y="15" width="7" height="6" rx="1"/><rect x="22" y="15" width="7" height="6" rx="1"/></g><path d="M8 30h28c-2 5-7 7-14 7S10 35 8 30z" fill="#2c6be0"/></svg>
+      <div><h3>runner</h3><div class="ip">VM 102 · 10.100.10.208</div></div>
+    </header>
+    <div class="job">Runs most apps, each in a Docker container.</div>
+    <ul>
+      <li>Gitea<span>git hosting · gitea.homelab.local</span></li>
+      <li>Image registry<span>registry.homelab.local · :5000</span></li>
+      <li>VictoriaMetrics<span>metrics · :8428</span></li>
+      <li>Grafana<span>dashboards</span></li>
+      <li>OTel collector<span>takes in traces and events</span></li>
+      <li>Homer<span>start page of links</span></li>
+      <li>UISP<span>manages the network gear</span></li>
+      <li>cc-nerf-buster<span>catches api.anthropic.com · :443</span></li>
+      <li>slopspot jobs<span>4 scheduled batch tasks</span></li>
+    </ul>
+  </div>
+
+  <div class="card" style="--c:var(--gpu)">
+    <header>
+      <svg width="44" height="44" viewBox="0 0 44 44"><circle cx="22" cy="22" r="20" fill="#fdeee3"/><rect x="8" y="14" width="28" height="16" rx="3" fill="#e0702a"/><circle cx="17" cy="22" r="5" fill="#fdeee3"/><circle cx="28" cy="22" r="5" fill="#fdeee3"/><rect x="10" y="30" width="20" height="3" fill="#e0702a"/></svg>
+      <div><h3>gpu</h3><div class="ip">VM 104 · 10.100.10.218</div></div>
+    </header>
+    <div class="job">Has the NVIDIA RTX 2070 and its drivers. Also holds the big data stores.</div>
+    <ul>
+      <li>ClickHouse<span>event store</span></li>
+      <li>Tempo<span>trace store · 30 days</span></li>
+      <li>Alertmanager<span>sends alerts to Pushover</span></li>
+      <li>vmalert<span>checks the alert rules</span></li>
+    </ul>
+  </div>
+
+  <div class="card" style="--c:var(--ops)">
+    <header>
+      <svg width="44" height="44" viewBox="0 0 44 44"><circle cx="22" cy="22" r="20" fill="#e9f5e7"/><path d="M22 10l3 4 5-1 1 5 4 3-3 4 1 5-5 1-3 4-4-3-5 1-1-5-4-3 3-4-1-5 5-1z" fill="#3f8f3a"/><circle cx="22" cy="22" r="4.5" fill="#e9f5e7"/></svg>
+      <div><h3>ops</h3><div class="ip">VM 200 · 10.100.10.181</div></div>
+    </header>
+    <div class="job">Builds and ships changes. Your way in: SSH here, then hop to the others.</div>
+    <ul>
+      <li>Atlantis<span>runs Terraform for PRs</span></li>
+      <li>act-runner<span>Gitea CI jobs</span></li>
+      <li>colmena, terraform<span>break-glass tools</span></li>
+    </ul>
+    <p class="note">Only 2 CPU cores. A slow CI run is usually ops being busy.</p>
+  </div>
+
+  <div class="card" style="--c:var(--nas)">
+    <header>
+      <svg width="44" height="44" viewBox="0 0 44 44"><circle cx="22" cy="22" r="20" fill="#f4ede1"/><g fill="#8b6a3a"><rect x="11" y="11" width="22" height="6" rx="1.5"/><rect x="11" y="19" width="22" height="6" rx="1.5"/><rect x="11" y="27" width="22" height="6" rx="1.5"/></g><g fill="#f4ede1"><circle cx="29" cy="14" r="1.3"/><circle cx="29" cy="22" r="1.3"/><circle cx="29" cy="30" r="1.3"/></g></svg>
+      <div><h3>unraid</h3><div class="ip">VM 101 · 10.100.10.201</div></div>
+    </header>
+    <div class="job">The NAS. Not built by this repo; managed by hand.</div>
+    <ul>
+      <li>Backups<span>/mnt/user/backup/homelab</span></li>
+      <li>Registry images<span>500 GB capped share</span></li>
+    </ul>
+  </div>
+
+  <div class="card" style="--c:var(--mac)">
+    <header>
+      <svg width="44" height="44" viewBox="0 0 44 44"><circle cx="22" cy="22" r="20" fill="#fbe7f0"/><rect x="11" y="13" width="22" height="15" rx="2" fill="#c23d78"/><rect x="13.5" y="15.5" width="17" height="10" rx="1" fill="#fbe7f0"/><path d="M7 30h30l-3 3H10z" fill="#c23d78"/></svg>
+      <div><h3>inferno</h3><div class="ip">MacBook · 10.100.10.240</div></div>
+    </header>
+    <div class="job">Mac with Apple silicon. Runs AI models on its GPU.</div>
+    <ul>
+      <li>oMLX<span>OpenAI-style API · omlx.homelab.local</span></li>
+      <li>Consul client<span>shows up in the directory</span></li>
+      <li>Vault agent<span>fetches its own secrets</span></li>
+    </ul>
+    <p class="note">Configured with nix-darwin. No Nomad here: it updates itself.</p>
+  </div>
+</div>
+
+<!-- ============ BRAIN ============ -->
+<h2>The three tools on infra</h2>
+<p class="sub">Apps don't have fixed homes or hardcoded addresses. These three tools fill that gap.</p>
+<div class="trio">
+  <div class="tri">
+    <div class="big">📇</div>
+    <h3>Consul</h3>
+    <p>A live list of every service: which VM, which port, healthy or not.</p>
+    <div class="eg">Caddy reads it to build its routes.</div>
+  </div>
+  <div class="tri">
+    <div class="big">🔐</div>
+    <h3>Vault</h3>
+    <p>Holds every password and API key. Apps get them at start, never from code.</p>
+    <div class="eg"><code>secret/grafana</code> → env file → Grafana's container</div>
+  </div>
+  <div class="tri">
+    <div class="big">🗓️</div>
+    <h3>Nomad</h3>
+    <p>Starts containers on runner, gpu and ops, and restarts them if they die.</p>
+    <div class="eg">Ports are picked per start; Consul records them.</div>
+  </div>
+</div>
+
+<!-- ============ SHIPPING ============ -->
+<h2>How a change goes live</h2>
+<p class="sub">Merging the PR is how everything ships. Hand-run commands are only for emergencies.</p>
+
+<div class="lane">
+  <div class="what"><b>Services &amp; settings</b><span>Terraform: jobs, DNS, Vault, Grafana</span></div>
+  <div class="flow">
+    <div class="pill">Open PR</div><div class="arr">→</div>
+    <div class="pill">Atlantis plans<small>shows what will change</small></div><div class="arr">→</div>
+    <div class="pill">Comment<small><code>atlantis apply -p …</code></small></div><div class="arr">→</div>
+    <div class="pill end">Merge</div>
+  </div>
+</div>
+<div class="lane">
+  <div class="what"><b>Machine setup</b><span>NixOS: <code>machines/</code>, <code>modules/</code></span></div>
+  <div class="flow">
+    <div class="pill">Merge to master</div><div class="arr">→</div>
+    <div class="pill">nixos-apply<small>runs colmena</small></div><div class="arr">→</div>
+    <div class="pill end">caddy · infra · runner · gpu</div>
+  </div>
+  <div></div><div class="note">ops: run <code>colmena apply --on ops</code> by hand after the merge. inferno: runs <code>scripts/inferno-redeploy.sh</code> on itself.</div>
+</div>
+<div class="lane">
+  <div class="what"><b>App images</b><span>containers for your own code</span></div>
+  <div class="flow">
+    <div class="pill">Commit</div><div class="arr">→</div>
+    <div class="pill">CI builds it<small>never from a laptop</small></div><div class="arr">→</div>
+    <div class="pill">Registry<small>tag <code>YYYY.MM.DD.N</code></small></div><div class="arr">→</div>
+    <div class="pill">Tag into<small><code>service-versions…json</code></small></div><div class="arr">→</div>
+    <div class="pill end">Atlantis deploys</div>
+  </div>
+</div>
+<p class="note">Twice a day, drift checks compare live state with master. A red run means someone changed something by hand.</p>
+
+<!-- ============ RULES ============ -->
+<h2>Two rules that never bend</h2>
+<p class="sub">Both are spelled out in <code>CLAUDE.md</code>.</p>
+<div class="rules">
+  <div class="rule">
+    <div class="kicker" style="color:#ff8a7a">Network</div>
+    <h3>No way in from the internet</h3>
+    <p><span class="x">✕</span> No public hostname, tunnel, or Cloudflare proxy. A login page in front doesn't change that.</p>
+    <p><span class="ok">✓</span> Every DNS record points at a Tailscale address, with Cloudflare's proxy off.</p>
+  </div>
+  <div class="rule">
+    <div class="kicker" style="color:#ff8a7a">Images</div>
+    <h3>Build only from a commit, in CI</h3>
+    <p><span class="x">✕</span> No building from a copied folder or a laptop checkout. Leftovers get deleted on sight.</p>
+    <p><span class="ok">✓</span> CI fetches the commit itself, so every image can be traced back to its source.</p>
+  </div>
+</div>
+
+<!-- ============ BOOT ============ -->
+<h2>After a power cut</h2>
+<p class="sub">Machines come back in this order, each waiting for the one before.</p>
+<div class="boot">
+  <div class="pill" style="border-color:#6a4bd6">infra<small>Vault unseals itself in ~2 min</small></div><div class="arr">→</div>
+  <div class="pill" style="border-color:#8b6a3a">unraid<small>disks back online</small></div><div class="arr">→</div>
+  <div class="pill" style="border-color:#2c6be0">runner + gpu<small>Nomad restarts the apps</small></div><div class="arr">→</div>
+  <div class="pill" style="border-color:#3f8f3a">ops<small>CI and Atlantis</small></div>
+</div>
+<p class="note">Caddy may serve errors for up to ~10 min while it waits to get its Vault token.</p>
+
+<!-- ============ WORDS ============ -->
+<h2>Words you'll see</h2>
+<div style="height:18px"></div>
+<dl class="words">
+  <dt>Proxmox</dt><dd>Software on the physical server that splits it into virtual machines.</dd>
+  <dt>NixOS</dt><dd>A Linux where the whole system is described in config files, so it rebuilds the same every time.</dd>
+  <dt>Tailscale</dt><dd>A private encrypted network joining your devices, wherever they are. Its name here: <code>tail-net.ts.net</code>.</dd>
+  <dt>Terraform</dt><dd>Describes services, DNS and settings as code. Atlantis runs it from PRs.</dd>
+  <dt>colmena</dt><dd>Pushes NixOS configs out to the VMs.</dd>
+  <dt>Bridge / dynamic port</dt><dd>Most apps get a random port at each start. You never use it; you go through caddy by name.</dd>
+  <dt>lit</dt><dd>The ticket tracker this repo uses.</dd>
+</dl>
+
+<footer>Source: <code>~/code/home-infra</code>: <code>CLAUDE.md</code>, <code>machines/</code>, <code>jobs/</code>, <code>terraform/nomad/services.tf</code>. Placement of unpinned jobs (alertmanager, vmalert, grafana…) is Nomad's choice and can change; Consul has the live answer.</footer>
+</main>
+</body>
+</html>

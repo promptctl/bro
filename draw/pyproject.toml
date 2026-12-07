@@ -1,0 +1,17 @@
+[project]
+name = "draw"
+version = "0.1.0"
+description = "Inline the bro drawing toolkit (attached arrows, self-sizing SVG boxes) into a self-contained HTML page."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = []
+
+[project.scripts]
+draw = "draw:main"
+
+[dependency-groups]
+dev = ["pytest>=9.2.0"]
+
+[build-system]
+requires = ["uv_build>=0.10.0,<0.11.0"]
+build-backend = "uv_build"

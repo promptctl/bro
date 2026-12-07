@@ -1,0 +1,683 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>lit — how it works</title>
+<style>
+  :root{
+    --paper:#f6f3ec; --card:#fffdf8; --ink:#1c2230; --soft:#5d6472; --faint:#9aa0ab; --line:#e4ddcf;
+    --open:#3563d6; --open-bg:#e6edfc;
+    --prog:#d9821b; --prog-bg:#fcefdc;
+    --closed:#22925e; --closed-bg:#def3e8;
+    --sync:#7256e8; --sync-bg:#ece7fd;
+    --guide:#d0436a; --guide-bg:#fbe4eb;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", system-ui, sans-serif;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 var(--sans);-webkit-font-smoothing:antialiased}
+  code,.mono{font-family:var(--mono);font-size:.86em}
+  code{background:#efe9dd;padding:.08em .38em;border-radius:5px}
+  .wrap{max-width:1120px;margin:0 auto;padding:0 28px}
+  section{padding:72px 0 24px}
+  h1,h2{font-family:var(--serif);font-weight:600;letter-spacing:-.01em;margin:0}
+  h2{font-size:2.1rem;line-height:1.15}
+  h3{font-size:1.02rem;margin:0 0 4px}
+  .kicker{font:600 .74rem/1 var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--faint);margin-bottom:10px}
+  .lede{color:var(--soft);max-width:680px;margin:10px 0 28px;font-size:1.05rem}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px}
+  nav{position:sticky;top:0;z-index:5;background:rgba(246,243,236,.92);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+  nav .wrap{display:flex;gap:22px;align-items:center;height:52px;overflow-x:auto;white-space:nowrap}
+  nav a{color:var(--soft);text-decoration:none;font-size:.88rem}
+  nav a:hover{color:var(--ink)}
+  nav b{font-family:var(--mono);font-size:1rem;margin-right:8px}
+
+  /* hero */
+  .hero{padding:64px 0 16px;display:grid;grid-template-columns:1.05fr 1fr;gap:40px;align-items:center}
+  .hero h1{font-size:3.2rem;line-height:1.04}
+  .hero h1 span{font-family:var(--mono);background:var(--ink);color:var(--paper);padding:0 .22em;border-radius:10px}
+  .hero p{color:var(--soft);font-size:1.1rem;max-width:520px}
+  .facts{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:26px}
+  .fact{padding:14px 14px 12px}
+  .fact svg{width:26px;height:26px;margin-bottom:6px}
+  .fact b{display:block;font-size:.95rem}
+  .fact small{color:var(--soft);font-size:.82rem;line-height:1.35;display:block}
+
+  /* parts grid */
+  .legend-parts{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:22px}
+  .part{padding:16px 18px;position:relative}
+  .part .dot{width:10px;height:10px;border-radius:50%;display:inline-block;margin-right:8px;vertical-align:1px}
+  .part p{margin:2px 0 8px;color:var(--soft);font-size:.92rem}
+  .part .where{font-family:var(--mono);font-size:.74rem;color:var(--faint)}
+
+  /* anatomy */
+  .anat{display:grid;grid-template-columns:1.1fr 1fr;gap:22px;align-items:start}
+  .ticket{padding:22px 24px;box-shadow:0 1px 0 var(--line),0 18px 40px -28px rgba(28,34,48,.35)}
+  .ticket .id{font-family:var(--mono);font-size:.86rem;color:var(--soft)}
+  .ticket .title{font-family:var(--serif);font-size:1.45rem;margin:4px 0 14px}
+  .row{display:grid;grid-template-columns:110px 1fr;gap:10px;padding:7px 0;border-top:1px dashed var(--line);font-size:.92rem}
+  .row span:first-child{color:var(--faint);font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;padding-top:2px}
+  .pill{display:inline-block;padding:1px 9px;border-radius:99px;font-size:.78rem;font-weight:600}
+  .p-open{background:var(--open-bg);color:var(--open)} .p-prog{background:var(--prog-bg);color:var(--prog)} .p-closed{background:var(--closed-bg);color:var(--closed)}
+  .p-guide{background:var(--guide-bg);color:var(--guide)} .p-sync{background:var(--sync-bg);color:var(--sync)} .p-gray{background:#ece7dc;color:var(--soft)}
+  .notes{display:grid;gap:12px}
+  .note{padding:14px 16px;font-size:.92rem}
+  .note b{display:block;margin-bottom:2px}
+  .note span{color:var(--soft)}
+
+  /* journey */
+  .track{position:relative;display:grid;grid-template-columns:1fr 1fr 1fr 3.6fr 1fr;gap:0;margin-top:10px}
+  .stop{padding:0 10px;text-align:left}
+  .stop .bubble{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;color:#fff;font:700 1.05rem var(--sans);position:relative;z-index:2;box-shadow:0 0 0 6px var(--paper)}
+  .stop h3{margin-top:14px}
+  .stop .cmd{font-family:var(--mono);font-size:.78rem;background:var(--ink);color:#f3efe6;border-radius:6px;padding:3px 7px;display:inline-block;margin:4px 0 8px}
+  .stop p{margin:0;color:var(--soft);font-size:.86rem;line-height:1.42}
+  .rail{position:absolute;left:30px;right:30px;top:25px;height:4px;background:linear-gradient(90deg,var(--open) 0 34%,var(--prog) 34% 86%,var(--closed) 86%);border-radius:4px;z-index:1}
+  .inprog{background:var(--prog-bg);border-radius:18px;padding:0 6px 16px;margin-top:-14px;padding-top:14px;position:relative}
+  .inprog .tag{position:absolute;top:-26px;left:14px;font:600 .72rem var(--mono);color:var(--prog)}
+  .phases{display:grid;grid-template-columns:repeat(4,1fr)}
+  .phase .bubble{width:auto;display:inline-grid;padding:0 13px;border-radius:99px;height:36px;font-size:.8rem;margin-top:9px;box-shadow:0 0 0 5px var(--prog-bg)}
+  #journey .track{margin-top:56px}
+  .phase .human{margin-top:8px;font-size:.78rem;color:var(--prog);font-weight:600}
+  .ribbon{margin-top:30px;display:flex;gap:16px;align-items:center;padding:14px 18px;border-radius:14px;background:var(--sync-bg);color:#3d2c95;font-size:.93rem}
+  .ribbon svg{flex:none}
+
+  /* workable */
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+  .check{list-style:none;padding:0;margin:0}
+  .check li{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line);font-size:.94rem}
+  .check li:first-child{border-top:0}
+  .check svg{flex:none;margin-top:2px}
+  .check small{display:block;color:var(--soft);font-size:.82rem}
+  .order{padding:20px 22px}
+  .order ol{margin:8px 0 0;padding-left:20px;color:var(--soft)} .order li{margin:6px 0}
+  .q{font-family:var(--mono);font-size:.8rem;line-height:1.7;background:#1c2230;color:#e8e3d8;border-radius:12px;padding:14px 16px;margin-top:14px;overflow-x:auto;white-space:pre}
+  .q .ok{color:#7fd6a5}.q .no{color:#f0a07a}.q .dim{color:#7d8597}
+
+  /* merge table */
+  table{width:100%;border-collapse:collapse;font-size:.92rem}
+  td,th{padding:10px 12px;text-align:left;border-top:1px solid var(--line);vertical-align:top}
+  th{font-size:.74rem;text-transform:uppercase;letter-spacing:.08em;color:var(--faint);border-top:0}
+  td:first-child{font-family:var(--mono);font-size:.84rem;white-space:nowrap}
+
+  /* terminal */
+  .term{background:#1c2230;border-radius:14px;overflow:hidden;font-family:var(--mono);font-size:.8rem;color:#e8e3d8}
+  .term .bar{display:flex;gap:6px;padding:10px 12px;background:#262d3d}
+  .term .bar i{width:11px;height:11px;border-radius:50%;background:#555e72;display:block}
+  .term pre{margin:0;padding:16px 18px;white-space:pre-wrap;line-height:1.6}
+  .term .inj{display:block;border-left:3px solid var(--guide);padding-left:10px;color:#f6c2d1;margin:6px 0}
+  .term .pr{color:#7fd6a5}
+
+  .layers{display:grid;gap:8px;margin-top:6px}
+  .layer{display:flex;align-items:center;gap:12px;padding:12px 14px;font-size:.9rem}
+  .layer .n{width:26px;height:26px;border-radius:50%;background:var(--guide);color:#fff;display:grid;place-items:center;font-weight:700;font-size:.8rem;flex:none}
+  .layer small{color:var(--soft);display:block}
+
+  .safety{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
+  .safe{padding:16px}
+  .safe svg{width:28px;height:28px}
+  .safe b{display:block;margin:8px 0 2px;font-size:.92rem}
+  .safe span{color:var(--soft);font-size:.84rem;line-height:1.4;display:block}
+
+  .map td:first-child{color:var(--ink)}
+  .map td:nth-child(2){color:var(--soft)}
+  footer{padding:60px 0 80px;color:var(--faint);font-size:.82rem}
+
+  svg text{font-family:var(--sans)}
+  @media (max-width:900px){
+    .hero,.anat,.two{grid-template-columns:1fr}
+    .legend-parts{grid-template-columns:1fr 1fr}
+    .safety{grid-template-columns:1fr 1fr}
+    .track{grid-template-columns:1fr;gap:26px}
+    .rail{display:none}
+    .phases{grid-template-columns:1fr 1fr;gap:18px}
+    .inprog{margin-top:20px}
+  }
+</style>
+</head>
+<body>
+
+<nav><div class="wrap">
+  <b>lit</b>
+  <a href="#parts">The parts</a>
+  <a href="#ticket">A ticket</a>
+  <a href="#journey">An issue's journey</a>
+  <a href="#next">Picking work</a>
+  <a href="#sync">Two clones</a>
+  <a href="#claims">Claims</a>
+  <a href="#guidance">Guidance</a>
+  <a href="#safety">Safety</a>
+  <a href="#code">Code map</a>
+</div></nav>
+
+<div class="wrap">
+
+<!-- ============ HERO ============ -->
+<header class="hero">
+  <div>
+    <div class="kicker">links-issue-tracker · the CLI is <code>lit</code></div>
+    <h1>An issue tracker that lives <em>inside</em> your git repo — run by <span>agents</span>.</h1>
+    <p>No server, no accounts, no web app. One Go binary. The backlog is a small database inside <code>.git/</code>, and it travels through the same git remote as your code.</p>
+    <div class="facts">
+      <div class="fact card">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#1c2230" stroke-width="1.7"><path d="M3 7h6l2 2h10v10H3z"/><path d="M7 14h10"/></svg>
+        <b>In the repo</b><small>Clone the code, get the backlog.</small>
+      </div>
+      <div class="fact card">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#7256e8" stroke-width="1.7"><circle cx="6" cy="6" r="2.4"/><circle cx="6" cy="18" r="2.4"/><circle cx="18" cy="12" r="2.4"/><path d="M6 8.4v7.2M8.2 7.2c5 .8 7.4 2.3 7.6 3.6"/></svg>
+        <b>Every change is a commit</b><small>Real version history, not a log.</small>
+      </div>
+      <div class="fact card">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#d0436a" stroke-width="1.7"><rect x="4" y="7" width="16" height="12" rx="3"/><circle cx="9.5" cy="13" r="1.3" fill="#d0436a"/><circle cx="14.5" cy="13" r="1.3" fill="#d0436a"/><path d="M12 7V4M10 4h4"/></svg>
+        <b>Agents drive it</b><small>Output tells the agent what to do next.</small>
+      </div>
+    </div>
+  </div>
+
+  <!-- hero picture: repo containing code + db, remote above -->
+  <svg viewBox="0 0 460 380" role="img" aria-label="A git repository holding code files and the lit database, syncing through the git remote">
+    <defs>
+      <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7256e8"/></marker>
+    </defs>
+    <!-- remote cloud -->
+    <g transform="translate(130,4)">
+      <path d="M44 76c-30 0-40-34-12-44 2-26 40-34 56-14 14-18 58-14 62 12 32 0 38 46 0 46z" fill="#ece7fd" stroke="#7256e8" stroke-width="2"/>
+      <text x="104" y="48" text-anchor="middle" font-size="13" font-weight="700" fill="#3d2c95">git remote</text>
+      <text x="104" y="64" text-anchor="middle" font-size="10" fill="#6a5bb8" font-family="ui-monospace,Menlo,monospace">refs/heads · refs/dolt</text>
+    </g>
+    <!-- repo box -->
+    <rect x="30" y="122" width="400" height="244" rx="18" fill="#fffdf8" stroke="#1c2230" stroke-width="2"/>
+    <rect x="30" y="122" width="400" height="34" rx="18" fill="#1c2230"/>
+    <rect x="30" y="140" width="400" height="16" fill="#1c2230"/>
+    <text x="50" y="144" font-size="13" fill="#f6f3ec" font-family="ui-monospace,Menlo,monospace">~/code/your-project</text>
+    <!-- code files -->
+    <g font-family="ui-monospace,Menlo,monospace" font-size="11" fill="#5d6472">
+      <g transform="translate(58,176)"><rect width="88" height="64" rx="7" fill="#f0ebe0"/><path d="M12 18h50M12 30h36M12 42h56" stroke="#b9b0a0" stroke-width="3" stroke-linecap="round"/></g>
+      <g transform="translate(156,176)"><rect width="88" height="64" rx="7" fill="#f0ebe0"/><path d="M12 18h40M12 30h56M12 42h30" stroke="#b9b0a0" stroke-width="3" stroke-linecap="round"/></g>
+      <text x="58" y="258">your code</text>
+    </g>
+    <!-- .git folder -->
+    <rect x="236" y="240" width="176" height="110" rx="12" fill="#f6f3ec" stroke="#cfc6b5" stroke-dasharray="5 4"/>
+    <text x="250" y="262" font-size="11.5" fill="#5d6472" font-family="ui-monospace,Menlo,monospace">.git/links/</text>
+    <!-- db cylinder -->
+    <g transform="translate(282,272)">
+      <ellipse cx="38" cy="8" rx="38" ry="9" fill="#ece7fd" stroke="#7256e8" stroke-width="2"/>
+      <path d="M0 8v44c0 5 17 9 38 9s38-4 38-9V8" fill="#ece7fd" stroke="#7256e8" stroke-width="2"/>
+      <path d="M0 24c0 5 17 9 38 9s38-4 38-9M0 39c0 5 17 9 38 9s38-4 38-9" fill="none" stroke="#7256e8" stroke-width="1.4" opacity=".6"/>
+    </g>
+    <path d="M190 84 V172" stroke="#7256e8" stroke-width="2" stroke-dasharray="4 4" marker-end="url(#ah)" marker-start="url(#ah)"/>
+    <path d="M320 84 V266" stroke="#7256e8" stroke-width="2" stroke-dasharray="4 4" marker-end="url(#ah)" marker-start="url(#ah)"/>
+    <text x="198" y="110" font-size="11" fill="#6a5bb8">code</text>
+    <text x="328" y="110" font-size="11" fill="#6a5bb8">backlog</text>
+    <!-- cli chip -->
+    <g transform="translate(58,290)">
+      <rect width="150" height="44" rx="10" fill="#1c2230"/>
+      <text x="14" y="27" font-size="13" fill="#7fd6a5" font-family="ui-monospace,Menlo,monospace">$</text>
+      <text x="28" y="27" font-size="13" fill="#f6f3ec" font-family="ui-monospace,Menlo,monospace">lit next</text>
+    </g>
+    <path d="M208 312 H276" stroke="#1c2230" stroke-width="2" marker-end="url(#ahk)"/>
+    <defs><marker id="ahk" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1c2230"/></marker></defs>
+    <text x="58" y="282" font-size="10.5" fill="#5d6472">the only way in ↓</text>
+  </svg>
+</header>
+
+<!-- ============ PARTS ============ -->
+<section id="parts">
+  <div class="kicker">1 · The main parts</div>
+  <h2>Who talks to what</h2>
+  <p class="lede">People and agents type <code>lit</code> commands. Every command goes through one binary, which is the only thing that writes the database. A background helper keeps your copy and the remote in step.</p>
+
+  <svg viewBox="0 0 1060 556" width="100%" role="img" aria-label="Architecture: users, lit binary, store, sync, remote">
+    <defs>
+      <marker id="a1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1c2230"/></marker>
+      <marker id="a2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7256e8"/></marker>
+      <marker id="a3" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#d0436a"/></marker>
+    </defs>
+
+    <!-- users -->
+    <g transform="translate(40,20)">
+      <rect width="230" height="96" rx="14" fill="#fffdf8" stroke="#e4ddcf"/>
+      <circle cx="40" cy="40" r="13" fill="none" stroke="#1c2230" stroke-width="2"/><path d="M18 78c2-16 12-22 22-22s20 6 22 22" fill="none" stroke="#1c2230" stroke-width="2"/>
+      <text x="76" y="38" font-size="15" font-weight="700" fill="#1c2230">Person</text>
+      <text x="76" y="58" font-size="11.5" fill="#5d6472" font-family="ui-monospace,Menlo,monospace">init · doctor · sync</text>
+      <text x="76" y="74" font-size="11.5" fill="#5d6472" font-family="ui-monospace,Menlo,monospace">backup · upgrade</text>
+    </g>
+    <g transform="translate(300,20)">
+      <rect width="250" height="96" rx="14" fill="#fffdf8" stroke="#e4ddcf"/>
+      <rect x="18" y="26" width="44" height="36" rx="9" fill="none" stroke="#d0436a" stroke-width="2"/><circle cx="32" cy="44" r="3" fill="#d0436a"/><circle cx="48" cy="44" r="3" fill="#d0436a"/><path d="M40 26v-8" stroke="#d0436a" stroke-width="2"/>
+      <text x="78" y="38" font-size="15" font-weight="700" fill="#1c2230">AI agent</text>
+      <text x="78" y="58" font-size="11.5" fill="#5d6472" font-family="ui-monospace,Menlo,monospace">backlog · next · start</text>
+      <text x="78" y="74" font-size="11.5" fill="#5d6472" font-family="ui-monospace,Menlo,monospace">phase · done · followup</text>
+    </g>
+    <!-- plugin -->
+    <g transform="translate(580,20)">
+      <rect width="230" height="96" rx="14" fill="#fbe4eb" stroke="#d0436a" stroke-opacity=".4"/>
+      <text x="18" y="32" font-size="14" font-weight="700" fill="#8f2347">Claude Code plugin</text>
+      <text x="18" y="54" font-size="11.5" fill="#8f2347">Skills that teach the agent</text>
+      <text x="18" y="72" font-size="11.5" fill="#8f2347" font-family="ui-monospace,Menlo,monospace">/lit:quickstart /lit:next</text>
+      <text x="18" y="87" font-size="11.5" fill="#8f2347" font-family="ui-monospace,Menlo,monospace">/lit:plan</text>
+    </g>
+    <path d="M580 68 H556" stroke="#d0436a" stroke-width="2" marker-end="url(#a3)"/>
+
+    <!-- arrows down -->
+    <path d="M155 118 V168" stroke="#1c2230" stroke-width="2" marker-end="url(#a1)"/>
+    <path d="M425 118 V168" stroke="#1c2230" stroke-width="2" marker-end="url(#a1)"/>
+
+    <!-- lit binary -->
+    <g transform="translate(40,172)">
+      <rect width="770" height="168" rx="18" fill="#1c2230"/>
+      <text x="22" y="32" font-size="16" font-weight="700" fill="#f6f3ec" font-family="ui-monospace,Menlo,monospace">lit  (one Go binary)</text>
+      <!-- inner boxes -->
+      <g transform="translate(22,50)">
+        <rect width="170" height="96" rx="11" fill="#2b3346"/>
+        <text x="14" y="26" font-size="13.5" font-weight="700" fill="#f6f3ec">Commands</text>
+        <text x="14" y="46" font-size="11" fill="#b7bccb">checks input,</text>
+        <text x="14" y="62" font-size="11" fill="#b7bccb">prints results + hints</text>
+        <text x="14" y="84" font-size="10.5" fill="#7d8597" font-family="ui-monospace,Menlo,monospace">internal/cli</text>
+      </g>
+      <g transform="translate(206,50)">
+        <rect width="170" height="96" rx="11" fill="#2b3346"/>
+        <rect width="4" height="96" rx="2" fill="#d0436a"/>
+        <text x="16" y="26" font-size="13.5" font-weight="700" fill="#f6f3ec">Workflows</text>
+        <text x="16" y="46" font-size="11" fill="#b7bccb">adds guidance text</text>
+        <text x="16" y="62" font-size="11" fill="#b7bccb">at set moments</text>
+        <text x="16" y="84" font-size="10.5" fill="#7d8597" font-family="ui-monospace,Menlo,monospace">internal/workflows</text>
+      </g>
+      <g transform="translate(390,50)">
+        <rect width="170" height="96" rx="11" fill="#2b3346"/>
+        <rect width="4" height="96" rx="2" fill="#d9821b"/>
+        <text x="16" y="26" font-size="13.5" font-weight="700" fill="#f6f3ec">Claims</text>
+        <text x="16" y="46" font-size="11" fill="#b7bccb">who is working on</text>
+        <text x="16" y="62" font-size="11" fill="#b7bccb">which lane, right now</text>
+        <text x="16" y="84" font-size="10.5" fill="#7d8597" font-family="ui-monospace,Menlo,monospace">internal/claims</text>
+      </g>
+      <g transform="translate(574,50)">
+        <rect width="174" height="96" rx="11" fill="#2b3346"/>
+        <rect width="4" height="96" rx="2" fill="#3563d6"/>
+        <text x="16" y="26" font-size="13.5" font-weight="700" fill="#f6f3ec">Storage contract</text>
+        <text x="16" y="46" font-size="11" fill="#b7bccb">what any database</text>
+        <text x="16" y="62" font-size="11" fill="#b7bccb">must be able to do</text>
+        <text x="16" y="84" font-size="10.5" fill="#7d8597" font-family="ui-monospace,Menlo,monospace">internal/storage</text>
+      </g>
+    </g>
+
+    <!-- arrow to store -->
+    <path d="M700 342 V392" stroke="#1c2230" stroke-width="2" marker-end="url(#a1)"/>
+    <text x="710" y="372" font-size="11" fill="#5d6472">one write = one commit</text>
+
+    <!-- store -->
+    <g transform="translate(560,396)">
+      <rect width="250" height="110" rx="16" fill="#e6edfc" stroke="#3563d6" stroke-opacity=".5"/>
+      <g transform="translate(18,24)">
+        <path d="M0 6v40c0 4 12 7 26 7s26-3 26-7V6" fill="#fff" stroke="#3563d6" stroke-width="2"/>
+        <ellipse cx="26" cy="6" rx="26" ry="7" fill="#fff" stroke="#3563d6" stroke-width="2"/>
+        <path d="M0 20c0 4 12 7 26 7s26-3 26-7M0 33c0 4 12 7 26 7s26-3 26-7" fill="none" stroke="#3563d6" stroke-width="1.3" opacity=".5"/>
+      </g>
+      <text x="86" y="40" font-size="14" font-weight="700" fill="#1f3f91">Store (Dolt)</text>
+      <text x="86" y="58" font-size="11" fill="#1f3f91">SQL database that</text>
+      <text x="86" y="73" font-size="11" fill="#1f3f91">commits like git</text>
+      <text x="86" y="94" font-size="10.5" fill="#5a73b8" font-family="ui-monospace,Menlo,monospace">.git/links/ · internal/store</text>
+    </g>
+
+    <!-- sync engine -->
+    <g transform="translate(40,396)">
+      <rect width="430" height="110" rx="16" fill="#ece7fd" stroke="#7256e8" stroke-opacity=".5"/>
+      <text x="20" y="30" font-size="14" font-weight="700" fill="#3d2c95">Sync (runs in the background)</text>
+      <text x="20" y="52" font-size="11.5" fill="#3d2c95"><tspan font-weight="700">mirror</tspan> pushes after each write</text>
+      <text x="20" y="70" font-size="11.5" fill="#3d2c95"><tspan font-weight="700">receive</tspan> fetches others' changes</text>
+      <text x="20" y="88" font-size="11.5" fill="#3d2c95"><tspan font-weight="700">reconcile</tspan> merges when both sides changed</text>
+      <text x="300" y="98" font-size="10.5" fill="#6a5bb8" font-family="ui-monospace,Menlo,monospace">internal/merge</text>
+    </g>
+    <path d="M556 452 H474" stroke="#7256e8" stroke-width="2" marker-end="url(#a2)" marker-start="url(#a2)"/>
+
+    <!-- remote -->
+    <g transform="translate(860,300)">
+      <path d="M40 92c-30 0-40-36-14-46 2-28 42-36 58-14 14-20 56-14 58 14 30 0 36 46 0 46z" fill="#ece7fd" stroke="#7256e8" stroke-width="2"/>
+      <text x="82" y="62" text-anchor="middle" font-size="13" font-weight="700" fill="#3d2c95">git remote</text>
+      <text x="82" y="78" text-anchor="middle" font-size="10" fill="#6a5bb8" font-family="ui-monospace,Menlo,monospace">refs/dolt/*</text>
+    </g>
+    <path d="M300 508 V530 H826 Q846 530 846 510 V370 Q846 356 860 354" stroke="#7256e8" stroke-width="2" fill="none" stroke-dasharray="5 4" marker-end="url(#a2)" marker-start="url(#a2)"/>
+    <text x="560" y="546" font-size="11" fill="#6a5bb8">push · fetch</text>
+    <!-- other clones -->
+    <g transform="translate(880,430)">
+      <rect width="62" height="44" rx="8" fill="#fffdf8" stroke="#cfc6b5"/><text x="31" y="27" text-anchor="middle" font-size="10.5" fill="#5d6472">clone B</text>
+      <rect x="72" width="62" height="44" rx="8" fill="#fffdf8" stroke="#cfc6b5"/><text x="103" y="27" text-anchor="middle" font-size="10.5" fill="#5d6472">clone C</text>
+    </g>
+    <path d="M911 428 V398 M983 428 V398" stroke="#7256e8" stroke-width="1.6" stroke-dasharray="4 4"/>
+  </svg>
+
+  <div class="legend-parts">
+    <div class="part card"><h3><span class="dot" style="background:#1c2230"></span>Commands</h3><p>Every action is a <code>lit</code> subcommand. Bad input gets a clear error, never a silent guess.</p><div class="where">internal/cli · internal/app</div></div>
+    <div class="part card"><h3><span class="dot" style="background:var(--guide)"></span>Workflows</h3><p>Markdown files that add advice to a command's output when a ticket hits a certain moment. Advice only — they never block.</p><div class="where">internal/workflows · .lit/workflows/</div></div>
+    <div class="part card"><h3><span class="dot" style="background:var(--prog)"></span>Claims</h3><p>Worked out from recent events, never saved as a field. Stops two checkouts from grabbing the same work.</p><div class="where">internal/claims</div></div>
+    <div class="part card"><h3><span class="dot" style="background:var(--open)"></span>Storage contract + store</h3><p>The contract lists what a database must do. Dolt is the real one; an in-memory one answers the same questions in tests.</p><div class="where">internal/storage · internal/store</div></div>
+    <div class="part card"><h3><span class="dot" style="background:var(--sync)"></span>Sync</h3><p>Pushes and fetches the database through your normal git remote, in short background processes after commands.</p><div class="where">internal/cli/sync_* · internal/merge</div></div>
+    <div class="part card"><h3><span class="dot" style="background:#d0436a"></span>Plugin</h3><p>Claude Code skills. <code>quickstart</code> tells an agent to run <code>lit quickstart</code> first; <code>plan</code> holds the planning steps.</p><div class="where">claude-plugin/skills</div></div>
+  </div>
+</section>
+
+<!-- ============ TICKET ============ -->
+<section id="ticket">
+  <div class="kicker">2 · What an issue is</div>
+  <h2>One ticket, up close</h2>
+  <p class="lede">Every ticket lives inside an epic. An epic is just a ticket of type <code>epic</code>; its status is worked out from its children, never set by hand.</p>
+
+  <div class="anat">
+    <div class="ticket card">
+      <div class="id">links-landing-a3f9k2<b style="color:var(--ink)">.k8m</b></div>
+      <div class="title">Build the landing page</div>
+      <div class="row"><span>Status</span><div><span class="pill p-prog">in_progress</span> &nbsp;phase <span class="pill p-gray">impl</span></div></div>
+      <div class="row"><span>Type</span><div><code>task</code> &nbsp;<span style="color:var(--faint)">one of task · feature · bug · chore · epic</span></div></div>
+      <div class="row"><span>Priority</span><div><code>normal</code> <span style="color:var(--faint)">or</span> <code>urgent</code> — just two</div></div>
+      <div class="row"><span>Parent</span><div>epic <code>links-landing-a3f9k2</code> “Launch the site”</div></div>
+      <div class="row"><span>Rank</span><div><code>a0V</code> <span style="color:var(--faint)">— sort key; order among its siblings</span></div></div>
+      <div class="row"><span>Lane</span><div>which queue inside the epic it waits in</div></div>
+      <div class="row"><span>Plan</span><div>how the work will be done, written before coding</div></div>
+      <div class="row"><span>Links</span><div><span class="pill p-gray">blocked-by</span> <span class="pill p-gray">related-to</span> <span class="pill p-gray">parent-child</span></div></div>
+      <div class="row"><span>History</span><div>one event per change: who, why, each field before → after</div></div>
+    </div>
+
+    <div class="notes">
+      <svg viewBox="0 0 480 200" width="100%" role="img" aria-label="Epic tree with two lanes">
+        <rect x="150" y="8" width="180" height="40" rx="10" fill="#1c2230"/>
+        <text x="240" y="33" text-anchor="middle" font-size="13" fill="#f6f3ec" font-weight="700">Epic: Launch the site</text>
+        <path d="M240 48 V66 M110 66 H370 M110 66 V82 M370 66 V82" stroke="#cfc6b5" stroke-width="2" fill="none"/>
+        <text x="110" y="100" text-anchor="middle" font-size="11" font-weight="700" fill="#5d6472">LANE “ui”</text>
+        <text x="370" y="100" text-anchor="middle" font-size="11" font-weight="700" fill="#5d6472">LANE “copy”</text>
+        <g font-size="11.5">
+          <rect x="40" y="110" width="140" height="32" rx="8" fill="#def3e8"/><text x="110" y="130" text-anchor="middle" fill="#22925e">1 · wireframe ✓</text>
+          <rect x="40" y="152" width="140" height="32" rx="8" fill="#fcefdc"/><text x="110" y="172" text-anchor="middle" fill="#a85f0d">2 · build page</text>
+          <rect x="300" y="110" width="140" height="32" rx="8" fill="#e6edfc"/><text x="370" y="130" text-anchor="middle" fill="#3563d6">1 · write headline</text>
+          <rect x="300" y="152" width="140" height="32" rx="8" fill="#eee9df"/><text x="370" y="172" text-anchor="middle" fill="#9aa0ab">2 · proofread (waits)</text>
+        </g>
+        <path d="M110 142 V152 M370 142 V152" stroke="#9aa0ab" stroke-width="2"/>
+      </svg>
+      <div class="note card"><b>Lanes = parallel queues</b><span>Same lane: one after another. Different lanes: at the same time. “proofread” waits for “write headline”; neither waits for the ui lane.</span></div>
+      <div class="note card"><b>Ids carry the topic</b><span><code>&lt;prefix&gt;-&lt;topic&gt;-&lt;hash&gt;</code>. A child adds <code>.&lt;hash&gt;</code> to its parent's id.</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ JOURNEY ============ -->
+<section id="journey">
+  <div class="kicker">3 · The main event</div>
+  <h2>How an issue moves through lit</h2>
+  <p class="lede">Three statuses: <span class="pill p-open">open</span> → <span class="pill p-prog">in_progress</span> → <span class="pill p-closed">closed</span>. While in progress, the work also has a <b>phase</b> that the agent moves forward as real work happens.</p>
+
+  <div class="track">
+    <div class="rail"></div>
+    <div class="stop">
+      <div class="bubble" style="background:var(--open)">1</div>
+      <h3>Filed</h3>
+      <span class="cmd">lit new --parent &lt;epic&gt;</span>
+      <p>Lands <b>open</b>, ranked inside its epic. Must have a parent epic.</p>
+    </div>
+    <div class="stop">
+      <div class="bubble" style="background:var(--open)">2</div>
+      <h3>Queued</h3>
+      <span class="cmd">lit backlog · lit next</span>
+      <p>Ranked list, each row says if it's workable. <code>next</code> points at one ticket — it doesn't take it.</p>
+    </div>
+    <div class="stop">
+      <div class="bubble" style="background:var(--prog)">3</div>
+      <h3>Claimed</h3>
+      <span class="cmd">lit start &lt;id&gt;</span>
+      <p>Becomes <b>in_progress</b>, phase <b>plan</b>. This checkout now holds the ticket's lane.</p>
+    </div>
+    <div class="inprog">
+      <div class="tag">in_progress · lit phase &lt;id&gt; --to …</div>
+      <div class="phases">
+        <div class="stop phase">
+          <div class="bubble" style="background:var(--prog)">plan</div>
+          <h3>Plan</h3>
+          <p>Agent runs <code>/lit:plan</code>, reads the code, writes the plan onto the ticket. A reviewer can record <code>lit verdict pass|fail</code>.</p>
+          <div class="human">→ plan written</div>
+        </div>
+        <div class="stop phase">
+          <div class="bubble" style="background:var(--prog)">impl</div>
+          <h3>Build</h3>
+          <p>Code is written in a worktree. <code>update</code>, <code>comment</code>, <code>dep</code> record progress.</p>
+          <div class="human">→ PR opened</div>
+        </div>
+        <div class="stop phase">
+          <div class="bubble" style="background:var(--prog)">review</div>
+          <h3>Review</h3>
+          <p>PR is being reviewed. Each round of fixes pushed comes back here.</p>
+          <div class="human">→ review done</div>
+        </div>
+        <div class="stop phase">
+          <div class="bubble" style="background:var(--prog)">merge</div>
+          <h3>Merge</h3>
+          <p>Merge is under way.</p>
+          <div class="human">→ merged</div>
+        </div>
+      </div>
+    </div>
+    <div class="stop">
+      <div class="bubble" style="background:var(--closed)">✓</div>
+      <h3>Closed</h3>
+      <span class="cmd">lit done &lt;id&gt;</span>
+      <p>Success. Or <code>lit close --resolution</code> duplicate / superseded / obsolete / wontfix. <code>lit followup</code> files the next one beside it.</p>
+    </div>
+  </div>
+
+  <div class="ribbon">
+    <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#7256e8" stroke-width="1.8"><circle cx="6" cy="6" r="2.4"/><circle cx="6" cy="18" r="2.4"/><circle cx="18" cy="12" r="2.4"/><path d="M6 8.4v7.2M8.2 7.2c5 .8 7.4 2.3 7.6 3.6"/></svg>
+    <div><b>Every step above writes one event and one database commit.</b> Right after, a background process pushes it to the remote, so other clones see the move. At each step, matching workflows add advice to what the command prints (see <a href="#guidance">Guidance</a>).</div>
+  </div>
+
+  <div class="two" style="margin-top:28px">
+    <div class="card" style="padding:18px 20px">
+      <h3>The status map</h3>
+      <p style="color:var(--soft);font-size:.88rem;margin:2px 0 8px">A command names the status it wants. It works from any status.</p>
+      <svg viewBox="0 0 460 190" width="100%" role="img" aria-label="Status state machine">
+        <defs><marker id="sm" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#5d6472"/></marker></defs>
+        <circle cx="70" cy="80" r="46" fill="#e6edfc" stroke="#3563d6" stroke-width="2"/><text x="70" y="85" text-anchor="middle" font-size="14" font-weight="700" fill="#3563d6">open</text>
+        <circle cx="230" cy="80" r="46" fill="#fcefdc" stroke="#d9821b" stroke-width="2"/><text x="230" y="85" text-anchor="middle" font-size="13" font-weight="700" fill="#a85f0d">in_progress</text>
+        <circle cx="390" cy="80" r="46" fill="#def3e8" stroke="#22925e" stroke-width="2"/><text x="390" y="85" text-anchor="middle" font-size="14" font-weight="700" fill="#22925e">closed</text>
+        <path d="M118 80 H180" stroke="#5d6472" stroke-width="2" marker-end="url(#sm)"/><text x="149" y="70" text-anchor="middle" font-size="11" fill="#5d6472" font-family="ui-monospace,Menlo,monospace">start</text>
+        <path d="M278 80 H340" stroke="#5d6472" stroke-width="2" marker-end="url(#sm)"/><text x="309" y="70" text-anchor="middle" font-size="11" fill="#5d6472" font-family="ui-monospace,Menlo,monospace">done</text>
+        <path d="M88 124 C 160 186, 300 186, 372 124" stroke="#5d6472" stroke-width="2" fill="none" marker-end="url(#sm)"/><text x="230" y="176" text-anchor="middle" font-size="11" fill="#5d6472" font-family="ui-monospace,Menlo,monospace">close --resolution obsolete …</text>
+        <path d="M372 36 C 300 -10, 160 -10, 88 36" stroke="#9aa0ab" stroke-width="2" fill="none" stroke-dasharray="5 4" marker-end="url(#sm)"/><text x="230" y="16" text-anchor="middle" font-size="11" fill="#9aa0ab" font-family="ui-monospace,Menlo,monospace">open (reopen)</text>
+      </svg>
+    </div>
+    <div class="card" style="padding:18px 20px">
+      <h3>A second, separate switch: keep or remove</h3>
+      <p style="color:var(--soft);font-size:.88rem;margin:2px 0 14px">Hiding a ticket never changes its status.</p>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:.9rem">
+        <span class="pill p-closed" style="font-size:.86rem;padding:4px 12px">live</span>
+        <span class="mono" style="color:var(--faint)">archive →</span>
+        <span class="pill p-gray" style="font-size:.86rem;padding:4px 12px">archived</span>
+        <span class="mono" style="color:var(--faint)">delete →</span>
+        <span class="pill p-guide" style="font-size:.86rem;padding:4px 12px">deleted</span>
+      </div>
+      <p style="color:var(--soft);font-size:.86rem;margin-top:14px"><code>unarchive</code> and <code>restore</code> bring it back. <code>lit purge</code> is the only true erase: the row, its history and links are gone, and a record of the purge syncs everywhere so no merge brings it back.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ NEXT ============ -->
+<section id="next">
+  <div class="kicker">4 · Picking work</div>
+  <h2>What <code style="font-size:.8em">lit next</code> counts as “workable”</h2>
+  <p class="lede">A ticket is workable only if every box below is ticked. <code>next</code> then picks the top one.</p>
+  <div class="two">
+    <div class="card" style="padding:8px 20px">
+      <ul class="check">
+        <li><svg width="20" height="20" viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="#def3e8"/><path d="M6 10.5l2.6 2.5L14 7.5" stroke="#22925e" stroke-width="2" fill="none"/></svg><div>It's <b>open</b></div></li>
+        <li><svg width="20" height="20" viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="#def3e8"/><path d="M6 10.5l2.6 2.5L14 7.5" stroke="#22925e" stroke-width="2" fill="none"/></svg><div>It's a <b>leaf</b>, not an epic<small>Epics are containers; you work their children.</small></div></li>
+        <li><svg width="20" height="20" viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="#def3e8"/><path d="M6 10.5l2.6 2.5L14 7.5" stroke="#22925e" stroke-width="2" fill="none"/></svg><div>Every <b>required field</b> is filled</div></li>
+        <li><svg width="20" height="20" viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="#def3e8"/><path d="M6 10.5l2.6 2.5L14 7.5" stroke="#22925e" stroke-width="2" fill="none"/></svg><div>Nothing it's <b>blocked-by</b> is still open</div></li>
+        <li><svg width="20" height="20" viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="#def3e8"/><path d="M6 10.5l2.6 2.5L14 7.5" stroke="#22925e" stroke-width="2" fill="none"/></svg><div>No earlier open ticket in its <b>lane</b></div></li>
+        <li><svg width="20" height="20" viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="#def3e8"/><path d="M6 10.5l2.6 2.5L14 7.5" stroke="#22925e" stroke-width="2" fill="none"/></svg><div>Not labeled <code>needs-design</code> or <code>external</code></div></li>
+      </ul>
+    </div>
+    <div class="order card">
+      <h3>Then, in order</h3>
+      <ol>
+        <li><b style="color:var(--ink)">urgent</b> before normal</li>
+        <li>then by <b style="color:var(--ink)">rank</b>, walking the tree — an epic's tickets sit at the epic's spot</li>
+        <li>lanes another checkout is holding are skipped; your own epics come first</li>
+      </ol>
+      <div class="q"><span class="dim">$ lit backlog</span>
+<span class="ok">● workable</span>   build page          <span class="dim">ui · rank a0V</span>
+<span class="no">○ blocked</span>    proofread           <span class="dim">waits on write headline</span>
+<span class="no">○ held</span>       write headline      <span class="dim">another checkout's lane</span></div>
+      <p style="color:var(--faint);font-size:.78rem;margin:8px 0 0">Illustration of the idea, not literal output.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ SYNC ============ -->
+<section id="sync">
+  <div class="kicker">5 · Many copies, one backlog</div>
+  <h2>Two clones changed the same ticket. Now what?</h2>
+  <p class="lede">Each clone has the whole backlog. They meet at the git remote. If both changed things since they last agreed, lit merges <b>field by field</b>, the same way every time.</p>
+
+  <svg viewBox="0 0 1060 250" width="100%" role="img" aria-label="Clone A and Clone B merge through the remote">
+    <defs><marker id="sv" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7256e8"/></marker></defs>
+    <g transform="translate(30,40)">
+      <rect width="280" height="170" rx="16" fill="#fffdf8" stroke="#e4ddcf"/>
+      <text x="20" y="32" font-size="14" font-weight="700" fill="#1c2230">Your laptop</text>
+      <rect x="20" y="50" width="240" height="100" rx="10" fill="#f6f3ec"/>
+      <text x="34" y="76" font-size="12" fill="#5d6472">status</text><text x="130" y="76" font-size="12" font-weight="700" fill="#22925e">closed</text>
+      <text x="34" y="100" font-size="12" fill="#5d6472">labels</text><text x="130" y="100" font-size="12" fill="#1c2230">ui</text>
+      <text x="34" y="124" font-size="12" fill="#5d6472">title</text><text x="130" y="124" font-size="12" fill="#1c2230">“Build landing page”</text>
+    </g>
+    <g transform="translate(750,40)">
+      <rect width="280" height="170" rx="16" fill="#fffdf8" stroke="#e4ddcf"/>
+      <text x="20" y="32" font-size="14" font-weight="700" fill="#1c2230">Another machine</text>
+      <rect x="20" y="50" width="240" height="100" rx="10" fill="#f6f3ec"/>
+      <text x="34" y="76" font-size="12" fill="#5d6472">status</text><text x="130" y="76" font-size="12" font-weight="700" fill="#a85f0d">in_progress</text>
+      <text x="34" y="100" font-size="12" fill="#5d6472">labels</text><text x="130" y="100" font-size="12" fill="#1c2230">copy</text>
+      <text x="34" y="124" font-size="12" fill="#5d6472">title</text><text x="130" y="124" font-size="12" fill="#1c2230">“Ship the landing page”</text>
+    </g>
+    <path d="M314 125 H392" stroke="#7256e8" stroke-width="2.4" marker-end="url(#sv)"/>
+    <path d="M746 125 H668" stroke="#7256e8" stroke-width="2.4" marker-end="url(#sv)"/>
+    <g transform="translate(396,20)">
+      <rect width="268" height="210" rx="18" fill="#ece7fd" stroke="#7256e8" stroke-width="2"/>
+      <text x="134" y="32" text-anchor="middle" font-size="14" font-weight="700" fill="#3d2c95">Merged result</text>
+      <rect x="18" y="48" width="232" height="140" rx="10" fill="#fff"/>
+      <text x="30" y="76" font-size="12" fill="#5d6472">status</text><text x="110" y="76" font-size="12" font-weight="700" fill="#22925e">closed</text><text x="236" y="76" text-anchor="end" font-size="10" fill="#9aa0ab">furthest along</text>
+      <text x="30" y="104" font-size="12" fill="#5d6472">labels</text><text x="110" y="104" font-size="12" fill="#1c2230">ui, copy</text><text x="236" y="104" text-anchor="end" font-size="10" fill="#9aa0ab">both kept</text>
+      <text x="30" y="132" font-size="12" fill="#5d6472">title</text><text x="110" y="132" font-size="12" font-weight="700" fill="#d0436a">held ⚑</text>
+      <text x="30" y="160" font-size="10.5" fill="#d0436a">Both versions saved; an agent or</text>
+      <text x="30" y="175" font-size="10.5" fill="#d0436a">person picks. lit never guesses prose.</text>
+    </g>
+  </svg>
+
+  <div class="two" style="margin-top:12px">
+    <div class="card" style="padding:6px 8px">
+      <table>
+        <tr><th>Field</th><th>Rule when both sides changed it</th></tr>
+        <tr><td>status</td><td>The more finished state wins.</td></tr>
+        <tr><td>priority</td><td>The higher one wins.</td></tr>
+        <tr><td>labels</td><td>Merged one label at a time.</td></tr>
+        <tr><td>title · description · prompt · plan</td><td><b>Never auto-picked.</b> Held with both sides until someone resolves it.</td></tr>
+        <tr><td>timestamps</td><td>Never decide who wins.</td></tr>
+      </table>
+    </div>
+    <div class="notes">
+      <div class="note card"><b>No extra servers</b><span>The database rides in <code>refs/dolt/*</code> on the remote you already push code to. The remote address is read from <code>git remote -v</code>.</span></div>
+      <div class="note card"><b>Usually invisible</b><span>After each write, a short background process pushes. After any command, another fetches (not too often). Reads warn you if pushes are failing or data is old.</span></div>
+      <div class="note card"><b>Throwing work away needs the owner</b><span>If two backlogs share no history, lit can join them freely. Replacing one with the other needs an approval token tied to that exact case, so an agent can't approve it for itself.</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ CLAIMS ============ -->
+<section id="claims">
+  <div class="kicker">6 · Not stepping on each other</div>
+  <h2>Claims: who holds which lane</h2>
+  <p class="lede">There is no “locked by” field. lit reads recent events and works out who holds each lane, every time you ask.</p>
+  <svg viewBox="0 0 1060 210" width="100%" role="img" aria-label="Claim timeline">
+    <line x1="60" y1="110" x2="1000" y2="110" stroke="#cfc6b5" stroke-width="3"/>
+    <g font-size="12">
+      <circle cx="140" cy="110" r="11" fill="#d9821b"/><text x="140" y="80" text-anchor="middle" font-weight="700" fill="#1c2230">lit start</text><text x="140" y="148" text-anchor="middle" fill="#5d6472">checkout A</text><text x="140" y="164" text-anchor="middle" fill="#5d6472">now holds “ui”</text>
+      <rect x="140" y="102" width="560" height="16" rx="8" fill="#d9821b" opacity=".22"/>
+      <circle cx="330" cy="110" r="7" fill="#d9821b" opacity=".7"/><text x="330" y="80" text-anchor="middle" fill="#5d6472">any activity</text>
+      <circle cx="420" cy="110" r="7" fill="#d9821b" opacity=".7"/><text x="420" y="148" text-anchor="middle" fill="#5d6472">resets the clock</text>
+      <text x="560" y="80" text-anchor="middle" fill="#a85f0d" font-weight="700">6 hours of quiet (default)</text>
+      <path d="M420 92 H700" stroke="#a85f0d" stroke-width="1.5" stroke-dasharray="4 3"/>
+      <circle cx="700" cy="110" r="11" fill="#fffdf8" stroke="#9aa0ab" stroke-width="2.5"/><text x="700" y="148" text-anchor="middle" fill="#5d6472">claim lapses</text>
+      <circle cx="860" cy="110" r="11" fill="#3563d6"/><text x="860" y="80" text-anchor="middle" font-weight="700" fill="#1c2230">lit start</text><text x="860" y="148" text-anchor="middle" fill="#5d6472">checkout B</text><text x="860" y="164" text-anchor="middle" fill="#5d6472">takes it freely</text>
+    </g>
+  </svg>
+  <div class="legend-parts" style="grid-template-columns:repeat(4,1fr)">
+    <div class="note card"><b>Token per checkout</b><span>Each checkout gets a random token. Every event it writes carries it.</span></div>
+    <div class="note card"><b>Taking over</b><span>Starting a lane someone else holds is refused unless you add <code>--take</code> or confirm.</span></div>
+    <div class="note card"><b>Deleted worktree</b><span>Its claims end at once on that machine.</span></div>
+    <div class="note card"><b>Nothing personal shared</b><span>No usernames, hostnames, or paths go into the shared database.</span></div>
+  </div>
+</section>
+
+<!-- ============ GUIDANCE ============ -->
+<section id="guidance">
+  <div class="kicker">7 · Telling the agent what's next</div>
+  <h2>Workflows: advice that shows up at the right moment</h2>
+  <p class="lede">A workflow is a markdown file. Its header says <i>when</i> (like <code>enter impl</code> or <code>enter closed</code>); its body is the text to print. It adds words — it never runs or blocks anything.</p>
+  <div class="two">
+    <div class="term">
+      <div class="bar"><i></i><i></i><i></i></div>
+<pre><span class="pr">$</span> lit phase links-landing-a3f9k2.k8m --to impl
+links-landing-a3f9k2.k8m  plan → impl
+<span class="inj">links-landing-a3f9k2.k8m is in impl. When its PR opens,
+or its fixes are pushed for another review, record it:
+`lit phase links-landing-a3f9k2.k8m --to review`.</span><span style="color:#7d8597">        ↑ injected by the built-in “phase-impl” workflow</span></pre>
+    </div>
+    <div>
+      <h3 style="margin-bottom:8px">Where workflows come from — nearest wins</h3>
+      <div class="layers">
+        <div class="layer card"><div class="n">1</div><div><b>This repo</b> <code>.lit/workflows/</code><small>Checked in, shared with the team.</small></div></div>
+        <div class="layer card"><div class="n" style="opacity:.75">2</div><div><b>Your config</b> <code>workflows/</code><small>Just for you, every repo.</small></div></div>
+        <div class="layer card"><div class="n" style="opacity:.5">3</div><div><b>Built into lit</b><small><code>phase-plan</code>, <code>phase-impl</code>, <code>phase-review</code>, <code>phase-merge</code>, <code>done</code></small></div></div>
+      </div>
+      <p style="color:var(--soft);font-size:.86rem;margin-top:12px">A file with the same id in a nearer layer replaces the farther one whole. <code>lit workflows</code> shows every moment and what fires there.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ SAFETY ============ -->
+<section id="safety">
+  <div class="kicker">8 · When things go wrong</div>
+  <h2>Layers of safety</h2>
+  <p class="lede">lit prefers a loud, clear error to a quiet fallback. Behind that sit several ways back.</p>
+  <div class="safety">
+    <div class="safe card"><svg viewBox="0 0 24 24" fill="none" stroke="#1c2230" stroke-width="1.7"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><b>File locks</b><span>One writer at a time. A lock ends only when its process ends.</span></div>
+    <div class="safe card"><svg viewBox="0 0 24 24" fill="none" stroke="#3563d6" stroke-width="1.7"><path d="M4 7h16M4 12h10M4 17h7"/><path d="M17 14l3 3-3 3"/></svg><b>Safe upgrades</b><span>Schema changes snapshot first. A failed one quarantines the store instead of damaging it.</span></div>
+    <div class="safe card"><svg viewBox="0 0 24 24" fill="none" stroke="#22925e" stroke-width="1.7"><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><circle cx="12" cy="12" r="4"/></svg><b><code>lit doctor</code></b><span>Checks health. <code>--fix</code> repairs what it can.</span></div>
+    <div class="safe card"><svg viewBox="0 0 24 24" fill="none" stroke="#7256e8" stroke-width="1.7"><path d="M4 6h16v13H4z"/><path d="M4 10h16M9 14h6"/></svg><b>Backups</b><span>JSON exports. Restore refuses to wipe work done since the last restore.</span></div>
+    <div class="safe card"><svg viewBox="0 0 24 24" fill="none" stroke="#d0436a" stroke-width="1.7"><path d="M3 15c3 3 15 3 18 0l-2-5H5z"/><path d="M12 10V3l5 4"/></svg><b>Lifeboat</b><span>Store won't open at all? Dump every table, rebuild a copy, check nothing was lost, swap it in.</span></div>
+  </div>
+</section>
+
+<!-- ============ CODE MAP ============ -->
+<section id="code">
+  <div class="kicker">9 · Where to look</div>
+  <h2>Code map</h2>
+  <p class="lede">The folders that matter most when you're reading how an issue moves.</p>
+  <div class="card map" style="padding:6px 8px">
+    <table>
+      <tr><th>Folder</th><th>Job</th><th>Part</th></tr>
+      <tr><td>cmd/lit</td><td>Program entry point.</td><td><span class="pill p-gray">binary</span></td></tr>
+      <tr><td>internal/cli</td><td>Every subcommand, its flags, output, and the background sync launchers.</td><td><span class="pill p-gray">commands</span></td></tr>
+      <tr><td>internal/model</td><td>Issue, epic, status, phase, priority, relations, events. <code>model/lifecycle</code> holds the status and phase rules.</td><td><span class="pill p-open">data</span></td></tr>
+      <tr><td>internal/storage</td><td>The contract any database must meet, plus the in-memory engine and shared conformance tests.</td><td><span class="pill p-open">storage</span></td></tr>
+      <tr><td>internal/store</td><td>The Dolt-backed store: schema, migrations, reads, writes, reconcile.</td><td><span class="pill p-open">storage</span></td></tr>
+      <tr><td>internal/merge</td><td>Field-by-field merge rules.</td><td><span class="pill p-sync">sync</span></td></tr>
+      <tr><td>internal/claims</td><td>Works out lane holders from events.</td><td><span class="pill p-prog">claims</span></td></tr>
+      <tr><td>internal/workflows</td><td>Loads, matches, and prints workflow files. <code>defaults/</code> holds the built-in ones.</td><td><span class="pill p-guide">guidance</span></td></tr>
+      <tr><td>internal/rank</td><td>Sort keys that let you insert between two tickets without renumbering.</td><td><span class="pill p-gray">ordering</span></td></tr>
+      <tr><td>claude-plugin/skills</td><td><code>quickstart</code>, <code>next</code>, <code>plan</code> skills for Claude Code.</td><td><span class="pill p-guide">agents</span></td></tr>
+      <tr><td>doc-v1-total/</td><td>Full written spec, chapter by chapter (data model → platform).</td><td><span class="pill p-gray">docs</span></td></tr>
+    </table>
+  </div>
+</section>
+
+<footer>Built from the repo at commit 25e85aa8 (master, Dec 2026): <code>doc-v1-total/00-overview.md</code>, <code>internal/model/lifecycle</code>, <code>internal/workflows/defaults</code>, <code>internal/cli/verdict.go</code>.</footer>
+</div>
+</body>
+</html>
