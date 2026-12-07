@@ -1,0 +1,15 @@
+# The draw toolkit's tests, including the check that each skill's vendored copy matches draw/ (draw/vendor.py).
+name: draw
+on:
+  push:
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: draw
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv run pytest -q

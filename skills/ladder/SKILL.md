@@ -1,7 +1,6 @@
 ---
 name: ladder
 description: Render one lane of work as a vertical progress ladder in the terminal, done on top and todo below, read top to bottom.
-disable-model-invocation: true
 ---
 
 # Ladder

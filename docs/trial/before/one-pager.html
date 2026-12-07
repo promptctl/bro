@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Let the HTML skills spend their effort on the idea</title>
+<style>
+  :root {
+    --ink: #1d2433;
+    --muted: #5d6679;
+    --line: #dfe3ea;
+    --bg: #f6f7f9;
+    --card: #ffffff;
+    --idea: #2f7d5b;
+    --idea-soft: #e3f2ea;
+    --layout: #c4572f;
+    --layout-soft: #fbe6dd;
+    --pkg: #3b5bdb;
+    --pkg-soft: #e5eafc;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  }
+  main { max-width: 1080px; margin: 0 auto; padding: 48px 28px 64px; }
+  h1 { font-size: 36px; line-height: 1.15; margin: 0 0 10px; letter-spacing: -0.02em; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); margin: 0 0 16px; }
+  p { margin: 0; }
+  .lede { color: var(--muted); font-size: 18px; max-width: 760px; }
+  .skills { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+  .chip {
+    display: inline-block; padding: 3px 10px; border-radius: 999px;
+    background: #eceef3; font: 13px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink);
+  }
+  section { margin-top: 48px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 22px; }
+
+  /* Before / after */
+  .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .compare .tag { font-weight: 700; font-size: 15px; margin-bottom: 4px; }
+  .compare .today .tag { color: var(--layout); }
+  .compare .next .tag { color: var(--idea); }
+  .compare .say { color: var(--muted); font-size: 15px; min-height: 46px; }
+  .sketch { display: block; width: 100%; height: auto; margin: 16px 0 18px; border-radius: 10px; background: #fafbfc; border: 1px solid var(--line); }
+  .bar-label { font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  .bar { display: flex; height: 30px; border-radius: 8px; overflow: hidden; font-size: 12px; font-weight: 600; }
+  .bar span { display: flex; align-items: center; justify-content: center; white-space: nowrap; }
+  .bar .l { background: var(--layout-soft); color: var(--layout); }
+  .bar .i { background: var(--idea-soft); color: var(--idea); }
+
+  /* Pipeline */
+  .flow { display: grid; grid-template-columns: 1fr 56px 1fr 56px 1fr; align-items: stretch; }
+  .arrow { display: flex; align-items: center; justify-content: center; }
+  .step .who { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 8px; }
+  .step h3 { margin: 0 0 12px; font-size: 19px; }
+  .step ul { margin: 0; padding-left: 18px; color: var(--muted); font-size: 14.5px; }
+  .step li + li { margin-top: 6px; }
+  .step.agent { border-top: 4px solid var(--idea); }
+  .step.agent .who { color: var(--idea); }
+  .step.pkg { border-top: 4px solid var(--pkg); background: linear-gradient(#fff, #fbfcff); }
+  .step.pkg .who { color: var(--pkg); }
+  .step.page { border-top: 4px solid var(--ink); }
+  .step.page .who { color: var(--ink); }
+  .icon { width: 40px; height: 40px; margin-bottom: 10px; display: block; }
+  .blocks { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 12px; }
+  .blocks .chip { background: var(--idea-soft); color: var(--idea); }
+  .blocks .chip.mm { background: #f0e9fb; color: #6b3fb8; }
+  code { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; background: #eceef3; padding: 1px 5px; border-radius: 4px; white-space: nowrap; }
+
+  /* Keeps / rules */
+  .rules { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .rule h3 { margin: 0 0 6px; font-size: 16px; }
+  .rule p { color: var(--muted); font-size: 14.5px; }
+  .rule .glyph { font-size: 22px; line-height: 1; margin-bottom: 10px; display: block; }
+
+  /* Trial */
+  .trial { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; counter-reset: s; }
+  .trial .t { position: relative; padding: 0 22px 0 0; }
+  .trial .num {
+    width: 34px; height: 34px; border-radius: 50%; background: var(--ink); color: #fff;
+    display: flex; align-items: center; justify-content: center; font-weight: 700; margin-bottom: 12px;
+    position: relative; z-index: 1;
+  }
+  .trial .t::before {
+    content: ""; position: absolute; top: 17px; left: 34px; right: 0; height: 2px; background: var(--line);
+  }
+  .trial .t:last-child::before { display: none; }
+  .trial h3 { margin: 0 0 6px; font-size: 16px; }
+  .trial p { color: var(--muted); font-size: 14.5px; }
+  .here { margin-top: 10px; display: inline-block; font-size: 12.5px; font-weight: 700; color: var(--layout); background: var(--layout-soft); padding: 3px 9px; border-radius: 999px; }
+
+  /* Success */
+  .checks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .check { display: flex; gap: 12px; align-items: flex-start; }
+  .check svg { flex: 0 0 26px; margin-top: 2px; }
+  .check p { font-size: 15px; }
+
+  @media (max-width: 820px) {
+    .compare, .rules, .trial, .checks { grid-template-columns: 1fr; gap: 16px; }
+    .flow { grid-template-columns: 1fr; }
+    .arrow { height: 44px; transform: rotate(90deg); }
+    .trial .t::before { display: none; }
+  }
+</style>
+</head>
+<body>
+<main>
+
+  <header>
+    <h1>Let the HTML skills spend their effort on the idea</h1>
+    <p class="lede">Three skills ask an agent for one HTML page. Today the agent also has to do the page layout by hand, and that is where pages go wrong. Proposal: a small package does the layout; the agent keeps everything else.</p>
+    <div class="skills">
+      <span class="chip">one-pager</span>
+      <span class="chip">storyboard</span>
+      <span class="chip">big-pics-little-words</span>
+    </div>
+  </header>
+
+  <!-- Problem vs direction -->
+  <section>
+    <h2>Where the agent's effort goes</h2>
+    <div class="compare">
+
+      <div class="card today">
+        <div class="tag">Today</div>
+        <p class="say">The agent writes every page from nothing: its own stylesheet, hand-placed shapes, hand-drawn arrows.</p>
+        <svg class="sketch" viewBox="0 0 420 190" role="img" aria-label="A page with overlapping boxes and an arrow pointing at nothing">
+          <defs>
+            <marker id="ah-bad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0,0 L10,5 L0,10 z" fill="#c4572f"/>
+            </marker>
+          </defs>
+          <rect x="30" y="30" width="140" height="70" rx="8" fill="#fff" stroke="#9aa3b2" stroke-width="2"/>
+          <rect x="120" y="70" width="140" height="70" rx="8" fill="#fff" fill-opacity="0.85" stroke="#9aa3b2" stroke-width="2"/>
+          <rect x="44" y="46" width="80" height="8" rx="4" fill="#d5dae3"/>
+          <rect x="134" y="88" width="96" height="8" rx="4" fill="#d5dae3"/>
+          <rect x="134" y="104" width="70" height="8" rx="4" fill="#d5dae3"/>
+          <rect x="300" y="40" width="96" height="56" rx="8" fill="#fff" stroke="#9aa3b2" stroke-width="2"/>
+          <path d="M265 115 C 310 160, 350 165, 385 150" fill="none" stroke="#c4572f" stroke-width="2.5" marker-end="url(#ah-bad)"/>
+          <circle cx="140" cy="85" r="16" fill="none" stroke="#c4572f" stroke-width="2" stroke-dasharray="4 3"/>
+          <circle cx="392" cy="150" r="14" fill="none" stroke="#c4572f" stroke-width="2" stroke-dasharray="4 3"/>
+          <text x="30" y="175" font-size="12" fill="#c4572f" font-family="-apple-system, sans-serif">boxes overlap · arrow points nowhere</text>
+        </svg>
+        <div class="bar-label">Agent's effort</div>
+        <div class="bar">
+          <span class="l" style="flex: 3">layout: placing, sizing, arrows</span>
+          <span class="i" style="flex: 2">the idea</span>
+        </div>
+      </div>
+
+      <div class="card next">
+        <div class="tag">Proposed</div>
+        <p class="say">The agent says what goes on the page. A package lays it out in rows, columns and grids.</p>
+        <svg class="sketch" viewBox="0 0 420 190" role="img" aria-label="A page with three aligned cards joined by arrows">
+          <defs>
+            <marker id="ah-good" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0,0 L10,5 L0,10 z" fill="#2f7d5b"/>
+            </marker>
+          </defs>
+          <rect x="30" y="24" width="360" height="14" rx="5" fill="#d5dae3"/>
+          <rect x="30" y="60" width="100" height="80" rx="8" fill="#fff" stroke="#2f7d5b" stroke-width="2"/>
+          <rect x="160" y="60" width="100" height="80" rx="8" fill="#fff" stroke="#2f7d5b" stroke-width="2"/>
+          <rect x="290" y="60" width="100" height="80" rx="8" fill="#fff" stroke="#2f7d5b" stroke-width="2"/>
+          <rect x="44" y="76" width="60" height="8" rx="4" fill="#d5dae3"/>
+          <rect x="174" y="76" width="60" height="8" rx="4" fill="#d5dae3"/>
+          <rect x="304" y="76" width="60" height="8" rx="4" fill="#d5dae3"/>
+          <rect x="44" y="92" width="44" height="8" rx="4" fill="#e6e9ef"/>
+          <rect x="174" y="92" width="44" height="8" rx="4" fill="#e6e9ef"/>
+          <rect x="304" y="92" width="44" height="8" rx="4" fill="#e6e9ef"/>
+          <line x1="132" y1="100" x2="156" y2="100" stroke="#2f7d5b" stroke-width="2.5" marker-end="url(#ah-good)"/>
+          <line x1="262" y1="100" x2="286" y2="100" stroke="#2f7d5b" stroke-width="2.5" marker-end="url(#ah-good)"/>
+          <text x="30" y="175" font-size="12" fill="#2f7d5b" font-family="-apple-system, sans-serif">laid out by the package · nothing overlaps</text>
+        </svg>
+        <div class="bar-label">Agent's effort</div>
+        <div class="bar">
+          <span class="i" style="flex: 1">the idea</span>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- How it works -->
+  <section>
+    <h2>How a page gets made</h2>
+    <div class="flow">
+
+      <div class="card step agent">
+        <svg class="icon" viewBox="0 0 40 40" aria-hidden="true">
+          <path d="M9 4h16l8 8v24H9z" fill="#e3f2ea" stroke="#2f7d5b" stroke-width="2" stroke-linejoin="round"/>
+          <path d="M25 4v8h8" fill="none" stroke="#2f7d5b" stroke-width="2" stroke-linejoin="round"/>
+          <path d="M14 19h14M14 24h14M14 29h9" stroke="#2f7d5b" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <div class="who">Agent</div>
+        <h3>Writes a loose input file</h3>
+        <div class="blocks">
+          <span class="chip">row</span><span class="chip">card</span><span class="chip">arrow</span><span class="chip mm">Mermaid</span>
+        </div>
+        <ul>
+          <li>Mostly Markdown or bare HTML, plus a few named blocks.</li>
+          <li>Anything that branches or loops is a Mermaid diagram.</li>
+          <li>No schema, no required structure. Plain HTML when no block fits.</li>
+        </ul>
+      </div>
+
+      <div class="arrow" aria-hidden="true">
+        <svg width="40" height="20" viewBox="0 0 40 20"><path d="M2 10h30M26 4l8 6-8 6" fill="none" stroke="#9aa3b2" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+
+      <div class="card step pkg">
+        <svg class="icon" viewBox="0 0 40 40" aria-hidden="true">
+          <path d="M20 4l15 8v16l-15 8-15-8V12z" fill="#e5eafc" stroke="#3b5bdb" stroke-width="2" stroke-linejoin="round"/>
+          <path d="M5 12l15 8 15-8M20 20v16" fill="none" stroke="#3b5bdb" stroke-width="2" stroke-linejoin="round"/>
+        </svg>
+        <div class="who">Package</div>
+        <h3>Turns it into the page</h3>
+        <ul>
+          <li>Small Python package in this repo, run with <code>uv run</code>.</li>
+          <li>Injects a small stylesheet for rows, columns and grids.</li>
+          <li>Inlines Mermaid only when the page uses it.</li>
+          <li>Lives inside the installed plugin, so the skills work in any project.</li>
+        </ul>
+      </div>
+
+      <div class="arrow" aria-hidden="true">
+        <svg width="40" height="20" viewBox="0 0 40 20"><path d="M2 10h30M26 4l8 6-8 6" fill="none" stroke="#9aa3b2" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+
+      <div class="card step page">
+        <svg class="icon" viewBox="0 0 40 40" aria-hidden="true">
+          <rect x="4" y="7" width="32" height="26" rx="4" fill="#fff" stroke="#1d2433" stroke-width="2"/>
+          <path d="M4 13h32" stroke="#1d2433" stroke-width="2"/>
+          <rect x="9" y="18" width="9" height="10" rx="2" fill="#e3f2ea"/>
+          <rect x="22" y="18" width="9" height="10" rx="2" fill="#e3f2ea"/>
+        </svg>
+        <div class="who">Reader gets</div>
+        <h3>One HTML file</h3>
+        <ul>
+          <li>Self-contained, with no outside dependencies.</li>
+          <li>Opens offline.</li>
+        </ul>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- What stays the same -->
+  <section>
+    <h2>What stays the same</h2>
+    <div class="rules">
+      <div class="card rule">
+        <span class="glyph" aria-hidden="true">&#9998;</span>
+        <h3>The agent still writes freely</h3>
+        <p>It decides what goes on the page. The package only handles placement.</p>
+      </div>
+      <div class="card rule">
+        <span class="glyph" aria-hidden="true">&#9776;</span>
+        <h3>The skills stay a few lines</h3>
+        <p>Their short guidance is why they work. We add how to render, not rules about content.</p>
+      </div>
+      <div class="card rule">
+        <span class="glyph" aria-hidden="true">&#8644;</span>
+        <h3>They run in other projects</h3>
+        <p>The render command points at the package inside the installed plugin, never the current directory.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Trial -->
+  <section>
+    <h2>How we try it</h2>
+    <div class="card">
+      <div class="trial">
+        <div class="t">
+          <div class="num">1</div>
+          <h3>Make pages with today's skills</h3>
+          <p>For example, a one-pager over the direction doc.</p>
+          <span class="here">You are looking at one</span>
+        </div>
+        <div class="t">
+          <div class="num">2</div>
+          <h3>Build the package</h3>
+          <p>Python, created with <code>uv init</code>, run with <code>uv run</code>.</p>
+        </div>
+        <div class="t">
+          <div class="num">3</div>
+          <h3>Remake the same pages and compare</h3>
+          <p>Side by side: is the idea clearer, and did the agent spend less effort on placement?</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Success -->
+  <section>
+    <h2>Success looks like</h2>
+    <div class="checks">
+      <div class="card check">
+        <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="12" fill="#e3f2ea"/><path d="M7.5 13.5l3.5 3.5 7.5-8" fill="none" stroke="#2f7d5b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <p>A fresh agent, given only the changed skill, makes a page with <strong>no overlapping shapes</strong> and <strong>no hand-built positioning</strong>.</p>
+      </div>
+      <div class="card check">
+        <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="12" fill="#e3f2ea"/><path d="M7.5 13.5l3.5 3.5 7.5-8" fill="none" stroke="#2f7d5b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <p>The page <strong>opens offline</strong> as a single file.</p>
+      </div>
+      <div class="card check">
+        <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="12" fill="#e3f2ea"/><path d="M7.5 13.5l3.5 3.5 7.5-8" fill="none" stroke="#2f7d5b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <p>The skill text is <strong>still a handful of lines</strong>.</p>
+      </div>
+    </div>
+  </section>
+
+</main>
+</body>
+</html>

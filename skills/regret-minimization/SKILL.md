@@ -3,7 +3,6 @@ name: regret-minimization
 description: >-
   Launch one or more agents to simulate the future with deterministic scripts
   and cited factual data, then report back the regrets of today's choices.
-disable-model-invocation: true
 ---
 
 # Regret minimization

@@ -8,7 +8,7 @@
       "name": "bro",
       "source": {
         "source": "url",
-        "url": "https://github.com/backnotprop/bro.git"
+        "url": "https://github.com/promptctl/bro.git"
       },
       "policy": {
         "installation": "AVAILABLE",

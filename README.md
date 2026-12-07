@@ -42,20 +42,20 @@ Practical, QoL skills for daily work with AI.
 ## Install
 
 ```bash
-npx skills add backnotprop/bro
+npx skills add promptctl/bro
 ```
 
 ### Claude Code plugin
 
 ```text
-/plugin marketplace add backnotprop/bro
+/plugin marketplace add promptctl/bro
 /plugin install bro@bro
 ```
 
 ### Codex plugin
 
 ```bash
-codex plugin marketplace add backnotprop/bro
+codex plugin marketplace add promptctl/bro
 codex plugin add bro@bro
 ```
 

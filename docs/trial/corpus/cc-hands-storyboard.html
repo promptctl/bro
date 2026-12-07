@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>hands — one spoken turn, end to end</title>
+<style>
+  /* Palette lifted from hands' own talk page (src/hands/voice/app.html). */
+  :root {
+    --bg: #f4f2ee; --fg: #1d1c1a; --muted: #6b6862; --ring: #d9d5cd;
+    --idle: #2f2d2a; --live: #c2410c; --bad: #b91c1c; --ok: #3f7d4e;
+    --term: #191817; --term-fg: #e9e5de; --term-dim: #8b867e;
+    --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg); color: var(--fg);
+    font: 17px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  .page { max-width: 1120px; margin: 0 auto; padding: 72px 32px 120px; }
+
+  /* ---------- title ---------- */
+  header.top h1 { font-size: 46px; line-height: 1.05; letter-spacing: -.02em; margin: 0 0 14px; font-weight: 700; }
+  header.top h1 em { font-style: normal; color: var(--live); }
+  header.top p { margin: 0; color: var(--muted); max-width: 52ch; font-size: 19px; }
+  .legend { display: flex; gap: 28px; margin: 34px 0 0; font-size: 14px; color: var(--muted); flex-wrap: wrap; }
+  .legend span { display: inline-flex; align-items: center; gap: 9px; }
+  .sw { width: 22px; height: 14px; border-radius: 4px; display: inline-block; }
+  .sw.you { background: var(--bg); border: 2px solid var(--fg); }
+  .sw.ear { background: var(--live); }
+  .sw.machine { background: var(--term); background-image: repeating-linear-gradient(135deg, transparent 0 4px, #2d2b28 4px 6px); }
+
+  /* ---------- scene (a moment the user lives) ---------- */
+  .scene { display: grid; grid-template-columns: 92px 1fr; gap: 0 22px; margin-top: 78px; }
+  .num { font: 700 44px/1 var(--mono); color: var(--ring); padding-top: 4px; }
+  .scene h2 { margin: 0 0 6px; font-size: 26px; letter-spacing: -.01em; }
+  .scene .cap { margin: 0 0 26px; color: var(--muted); max-width: 60ch; }
+  .stage { display: flex; gap: 36px; align-items: flex-start; flex-wrap: wrap; }
+
+  /* ---------- the unseen band (automated work) ---------- */
+  .unseen {
+    margin: 64px 0 0 114px; padding: 22px 26px 24px; border-radius: 14px;
+    background: var(--term); color: var(--term-fg);
+    background-image: repeating-linear-gradient(135deg, transparent 0 14px, rgba(255,255,255,.025) 14px 16px);
+    position: relative;
+  }
+  .unseen::before {
+    content: ""; position: absolute; left: -62px; top: -64px; bottom: -78px; width: 2px;
+    background: repeating-linear-gradient(var(--ring) 0 6px, transparent 6px 12px);
+  }
+  .unseen .tag { font: 600 12px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--term-dim); display: flex; align-items: center; gap: 8px; margin-bottom: 16px; }
+  .unseen .tag svg { opacity: .7; }
+  .pipe { display: flex; align-items: stretch; gap: 0; flex-wrap: wrap; row-gap: 14px; }
+  .step { min-width: 150px; flex: 1; padding: 0 16px; border-left: 1px solid #34312d; }
+  .step:first-child { border-left: 0; padding-left: 0; }
+  .step b { display: block; font-size: 15px; margin-bottom: 4px; }
+  .step span { display: block; font: 13px/1.45 var(--mono); color: var(--term-dim); }
+  .step .call { color: #f3b48f; }
+  .arrow { align-self: center; color: var(--live); font: 18px var(--mono); padding: 0 2px; }
+
+  /* ---------- keycap ---------- */
+  .keycap {
+    width: 300px; height: 92px; border-radius: 14px; background: var(--live); color: #fff;
+    display: flex; align-items: flex-end; justify-content: flex-end; padding: 0 18px 14px;
+    font-weight: 600; font-size: 20px; letter-spacing: .02em;
+    box-shadow: 0 2px 0 #8a2d08, 0 0 0 8px rgba(194,65,12,.14), 0 0 40px rgba(194,65,12,.35);
+    transform: translateY(4px);
+  }
+  .keycap small { font-weight: 400; opacity: .8; margin-right: auto; align-self: flex-start; padding-top: 14px; font-size: 14px; }
+  .key-label { font: 13px var(--mono); color: var(--muted); margin-top: 18px; }
+
+  /* ---------- phone ---------- */
+  .phone {
+    width: 214px; height: 330px; border-radius: 34px; background: var(--bg); border: 9px solid var(--fg);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; position: relative;
+    box-shadow: 0 18px 40px rgba(0,0,0,.12);
+  }
+  .phone .wakechip { position: absolute; top: 14px; right: 12px; font-size: 10px; color: var(--muted); border: 1px solid var(--ring); border-radius: 99px; padding: 2px 7px; display: flex; gap: 4px; align-items: center; }
+  .phone .wakechip i { width: 6px; height: 6px; border-radius: 50%; background: var(--live); display: inline-block; }
+  .bigbtn { width: 128px; height: 128px; border-radius: 50%; border: 7px solid var(--ring); background: var(--idle); color: var(--bg); display: flex; align-items: center; justify-content: center; text-align: center; font-weight: 600; font-size: 15px; line-height: 1.15; }
+  .bigbtn.held { background: var(--live); transform: scale(.96); }
+  .phone p { margin: 0; font-size: 11px; color: var(--muted); text-align: center; max-width: 16ch; }
+  .or { align-self: center; font: italic 18px Georgia, serif; color: var(--muted); }
+
+  /* ---------- wake word ---------- */
+  .wake { width: 230px; padding-top: 30px; }
+  .wake .said { font: 600 30px/1.15 Georgia, serif; letter-spacing: -.01em; }
+  .wake .said::before { content: "“"; color: var(--live); }
+  .wake .said::after { content: "”"; color: var(--live); }
+  .wake p { color: var(--muted); font-size: 14px; margin: 10px 0 0; }
+
+  /* ---------- tones ---------- */
+  .tone { display: inline-flex; align-items: center; gap: 10px; font: 13px var(--mono); color: var(--muted); }
+  .tone svg { stroke: var(--live); fill: none; stroke-width: 3; stroke-linecap: round; }
+
+  /* ---------- voice lines (the user's voice and hands' voice) ---------- */
+  .voice { max-width: 620px; }
+  .you-say { display: flex; gap: 16px; align-items: center; justify-content: flex-end; }
+  .you-say q { font: 26px/1.3 Georgia, serif; quotes: none; text-align: right; }
+  .hands-say { display: flex; gap: 16px; align-items: flex-start; }
+  .hands-say q { font: 24px/1.35 Georgia, serif; quotes: none; }
+  .hands-say q mark { background: rgba(194,65,12,.13); color: inherit; padding: 0 3px; border-radius: 3px; }
+  .who { flex: none; font: 600 11px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; }
+  .who.u { color: var(--muted); order: 2; }
+  .who.h { color: var(--live); padding-top: 9px; }
+  .wave { flex: none; display: flex; gap: 3px; align-items: center; height: 40px; }
+  .wave i { width: 4px; border-radius: 2px; background: var(--fg); opacity: .55; display: block; }
+  .hands-say .wave i { background: var(--live); opacity: .9; }
+
+  /* ---------- terminal snippets ---------- */
+  .term {
+    background: var(--term); color: var(--term-fg); border-radius: 12px; font: 13.5px/1.55 var(--mono);
+    width: 520px; max-width: 100%; overflow: hidden; box-shadow: 0 18px 40px rgba(0,0,0,.16);
+  }
+  .term .bar { display: flex; gap: 7px; align-items: center; padding: 10px 14px; background: #24221f; color: var(--term-dim); font-size: 12px; }
+  .term .bar i { width: 11px; height: 11px; border-radius: 50%; background: #3a3733; display: inline-block; }
+  .term .bar b { margin-left: 10px; font-weight: 500; }
+  .term pre { margin: 0; padding: 14px 18px 16px; white-space: pre-wrap; font: inherit; }
+  .dim { color: var(--term-dim); }
+  .hl { color: #f3b48f; }
+  .grn { color: #8fd1a0; }
+  .typing { background: rgba(243,180,143,.16); border-radius: 3px; }
+  .cursor { display: inline-block; width: 8px; height: 15px; background: var(--term-fg); vertical-align: -2px; }
+  .term.small { width: 380px; }
+  .fade-top { -webkit-mask-image: linear-gradient(transparent, #000 34px); mask-image: linear-gradient(transparent, #000 34px); }
+
+  /* ---------- branches ---------- */
+  .branches { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 22px; width: 100%; margin-top: 8px; }
+  .branch { border-top: 3px solid var(--fg); padding-top: 14px; }
+  .branch.alt { border-top-color: var(--ring); }
+  .branch h3 { margin: 0 0 10px; font-size: 13px; font: 600 12px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+  .branch .you-say q, .branch .hands-say q { font-size: 19px; }
+  .branch .hands-say { margin-top: 12px; }
+  .loopback { font: 13px var(--mono); color: var(--live); margin-top: 12px; }
+
+  /* ---------- end ---------- */
+  .ends { display: grid; grid-template-columns: repeat(3, 1fr); gap: 26px; width: 100%; }
+  .end h3 { font-size: 15px; margin: 14px 0 4px; }
+  .end p { margin: 0; color: var(--muted); font-size: 14px; }
+  .diff { font: 12.5px/1.6 var(--mono); background: #fff; border: 1px solid var(--ring); border-radius: 10px; padding: 12px 14px; }
+  .diff .a { color: var(--ok); } .diff .d { color: var(--bad); }
+  .tx { background: var(--bg); border: 1px solid var(--ring); border-radius: 10px; padding: 12px 14px; font-size: 13px; }
+  .tx p { margin: 0 0 7px; }
+  .tx .u { color: var(--muted); text-align: right; }
+  .tx .now { background: var(--ring); border-radius: 3px; }
+
+  .note { font-size: 13px; color: var(--muted); margin-top: 14px; max-width: 54ch; }
+  @media (max-width: 760px) {
+    .scene { grid-template-columns: 1fr; } .num { font-size: 30px; margin-bottom: 8px; }
+    .unseen { margin-left: 0; } .unseen::before { display: none; } .ends { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+<header class="top">
+  <h1>Talk to Claude Code.<br><em>Hear what it did.</em></h1>
+  <p>One spoken turn with hands, from the moment you reach for the key to the moment the work is done — without touching the keyboard or looking at a screen.</p>
+  <div class="legend">
+    <span><i class="sw you"></i>What you do or see</span>
+    <span><i class="sw ear"></i>What you hear</span>
+    <span><i class="sw machine"></i>hands, working unseen</span>
+  </div>
+</header>
+
+<!-- 01 ─────────────────────────────────────────── -->
+<section class="scene">
+  <div class="num">01</div>
+  <div>
+    <h2>Where you start</h2>
+    <p class="cap">A Claude Code session sits at its prompt in a terminal. hands runs in another. You've stepped away from the desk.</p>
+    <div class="stage">
+      <div class="term">
+        <div class="bar"><i></i><i></i><i></i><b>~/code/api — claude</b></div>
+<pre><span class="dim">● Done. Login now returns a refresh token alongside
+  the access token.</span>
+
+<span class="dim">────────────────────────────────────────────────</span>
+&gt; <span class="cursor"></span>
+<span class="dim">────────────────────────────────────────────────</span>
+<span class="dim">  ? for shortcuts</span></pre>
+      </div>
+      <div class="term small">
+        <div class="bar"><i></i><i></i><i></i><b>hands run</b></div>
+<pre><span class="dim">desk: microphone off</span>
+<span class="dim">…</span>
+<span class="dim">hold Right Shift in any app to talk</span></pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 02 ─────────────────────────────────────────── -->
+<section class="scene">
+  <div class="num">02</div>
+  <div>
+    <h2>Open a turn</h2>
+    <p class="cap">Any of three ways. A rising tone says the mic is open.</p>
+    <div class="stage">
+      <div>
+        <div class="keycap"><small>held</small>shift</div>
+        <div class="key-label">Right Shift · in any app</div>
+      </div>
+      <div class="or">or</div>
+      <div class="phone">
+        <div class="wakechip"><i></i>Phone wake word</div>
+        <div class="bigbtn held">Hold to<br>talk</div>
+        <p>your phone, on the same network</p>
+      </div>
+      <div class="or">or</div>
+      <div class="wake">
+        <div class="said">Hey Jarvis</div>
+        <p>the wake word, once it's switched on</p>
+      </div>
+    </div>
+    <div class="tone" style="margin-top:26px">
+      <svg width="54" height="26" viewBox="0 0 54 26"><path d="M3 22 L24 22 Q30 22 33 13 Q36 4 42 4 L51 4"/></svg>
+      turn: started
+    </div>
+  </div>
+</section>
+
+<!-- 03 ─────────────────────────────────────────── -->
+<section class="scene">
+  <div class="num">03</div>
+  <div>
+    <h2>Say what you want, the way you'd say it</h2>
+    <p class="cap">Let go of the key when you're done. A falling tone closes the turn.</p>
+    <div class="voice">
+      <div class="you-say">
+        <q>Tell api to make token refresh retry three times — it's in auth middleware.</q>
+        <div class="wave" aria-hidden="true"><i style="height:10px"></i><i style="height:24px"></i><i style="height:34px"></i><i style="height:18px"></i><i style="height:30px"></i><i style="height:12px"></i><i style="height:26px"></i><i style="height:8px"></i></div>
+        <div class="who u">you</div>
+      </div>
+    </div>
+    <div class="tone" style="margin-top:22px">
+      <svg width="54" height="26" viewBox="0 0 54 26"><path d="M3 4 L24 4 Q30 4 33 13 Q36 22 42 22 L51 22"/></svg>
+      turn: ended
+    </div>
+  </div>
+</section>
+
+<div class="unseen">
+  <div class="tag"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="7" cy="7" r="5.5"/><path d="M7 4v3l2 1.5"/></svg>hands, unseen · on your Mac</div>
+  <div class="pipe">
+    <div class="step"><b>Hears it</b><span>Whisper turns your words to text, on the Mac</span></div>
+    <div class="arrow">→</div>
+    <div class="step"><b>Thinks</b><span>hands' own Claude Code — “the brain” — reads it and picks the session</span><span class="call">list_sessions()</span></div>
+    <div class="arrow">→</div>
+    <div class="step"><b>Makes it exact</b><span>“auth middleware” → a real file in the repo</span><span class="call">stage_draft(api, …)</span></div>
+  </div>
+</div>
+
+<!-- 04 ─────────────────────────────────────────── -->
+<section class="scene">
+  <div class="num">04</div>
+  <div>
+    <h2>Hear it read back before anything is sent</h2>
+    <p class="cap">Nothing reaches the session yet. You hear exactly what would be typed, including how hands understood your words.</p>
+    <div class="voice">
+      <div class="hands-say">
+        <div class="who h">hands</div>
+        <div class="wave" aria-hidden="true"><i style="height:14px"></i><i style="height:28px"></i><i style="height:20px"></i><i style="height:34px"></i><i style="height:16px"></i><i style="height:24px"></i></div>
+        <q>Draft for api, <mark>reading “auth middleware” as middleware dot py</mark>: make token refresh retry three times in middleware dot py.</q>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 05 ─────────────────────────────────────────── -->
+<section class="scene">
+  <div class="num">05</div>
+  <div>
+    <h2>Fix it, drop it, or send it</h2>
+    <p class="cap">Talk until it's right. Each change is read back the same way.</p>
+    <div class="branches">
+      <div class="branch alt">
+        <h3>Fix it</h3>
+        <div class="you-say"><q>Make it five, with backoff.</q><div class="who u">you</div></div>
+        <div class="hands-say"><div class="who h">hands</div><q>New draft for api: make token refresh retry five times, with backoff…</q></div>
+        <div class="loopback">↺ back to the readback</div>
+      </div>
+      <div class="branch alt">
+        <h3>Drop it</h3>
+        <div class="you-say"><q>Never mind, scrap that.</q><div class="who u">you</div></div>
+        <div class="hands-say"><div class="who h">hands</div><q>Discarded the draft for api.</q></div>
+        <div class="loopback">✕ nothing was typed</div>
+      </div>
+      <div class="branch">
+        <h3>Send it</h3>
+        <div class="you-say"><q>Send it.</q><div class="who u">you</div></div>
+        <div class="hands-say"><div class="who h">hands</div><q>Sent the draft to api.</q></div>
+        <div class="loopback" style="color:var(--fg)">↓ continues</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="unseen">
+  <div class="tag"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="7" cy="7" r="5.5"/><path d="M7 4v3l2 1.5"/></svg>hands, unseen · into the session</div>
+  <div class="pipe">
+    <div class="step"><b>Types it</b><span>fritter, the wrapper the session was started in, types the draft and presses Return</span><span class="call">send_draft(api)</span></div>
+    <div class="arrow">→</div>
+    <div class="step"><b>Writes it down</b><span>one line in the audit log for every thing hands does</span></div>
+    <div class="arrow">→</div>
+    <div class="step"><b>Watches</b><span>the session's hooks report each step; hands reads its transcript as it grows</span></div>
+  </div>
+</div>
+
+<!-- 06 ─────────────────────────────────────────── -->
+<section class="scene">
+  <div class="num">06</div>
+  <div>
+    <h2>The session gets to work</h2>
+    <p class="cap">Exactly as if you'd typed it. If you glance at the screen, this is what's there.</p>
+    <div class="stage">
+      <div class="term">
+        <div class="bar"><i></i><i></i><i></i><b>~/code/api — claude</b></div>
+<pre class="fade-top"><span class="dim">────────────────────────────────────────────────</span>
+&gt; <span class="typing">make token refresh retry five times, with backoff,
+  in src/auth/middleware.py</span>
+
+<span class="hl">●</span> Read(src/auth/middleware.py)
+<span class="hl">●</span> Update(src/auth/middleware.py)
+  <span class="dim">⎿  Updated with 14 additions and 3 removals</span>
+<span class="hl">✻</span> <span class="dim">Running auth tests…</span></pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 07 ─────────────────────────────────────────── -->
+<section class="scene">
+  <div class="num">07</div>
+  <div>
+    <h2>If it needs your OK, it asks out loud</h2>
+    <p class="cap">The session stops at its dialog. hands holds it there and asks you. Silence means no.</p>
+    <div class="stage">
+      <div class="term small">
+        <div class="bar"><i></i><i></i><i></i><b>~/code/api — claude</b></div>
+<pre><span class="hl">Bash command</span>
+  pytest tests/auth
+  <span class="dim">Run the auth tests</span>
+
+Do you want to proceed?
+<span class="hl">❯ 1. Yes</span>
+  2. Yes, and don't ask again
+  3. No, and tell Claude what to do</pre>
+      </div>
+      <div class="voice" style="flex:1; min-width:300px; display:flex; flex-direction:column; gap:18px; padding-top:10px">
+        <div class="hands-say"><div class="who h">hands</div><q>api wants to run the auth tests. Okay?</q></div>
+        <div class="you-say"><q>Yes, go ahead.</q><div class="who u">you</div></div>
+        <div class="hands-say"><div class="who h">hands</div><q>Allowed.</q></div>
+      </div>
+    </div>
+    <p class="note">The same works for a question with options (“pick the second one”) and for a plan (“approve it”, “keep planning — drop the cache part”).</p>
+  </div>
+</section>
+
+<div class="unseen">
+  <div class="tag"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="7" cy="7" r="5.5"/><path d="M7 4v3l2 1.5"/></svg>hands, unseen · when the turn ends</div>
+  <div class="pipe">
+    <div class="step"><b>Notices it's done</b><span>Claude Code's own status says the session is back at its prompt</span></div>
+    <div class="arrow">→</div>
+    <div class="step"><b>Gathers what happened</b><span>what it said, what it ran, what the tests did, what changed in git</span></div>
+    <div class="arrow">→</div>
+    <div class="step"><b>Makes it hearable</b><span>no code, paths or tables read out — what they mean, in plain speech</span></div>
+  </div>
+</div>
+
+<!-- 08 ─────────────────────────────────────────── -->
+<section class="scene">
+  <div class="num">08</div>
+  <div>
+    <h2>Hear what it did</h2>
+    <p class="cap">A short summary first. Any question the session asked is always said.</p>
+    <div class="voice">
+      <div class="hands-say">
+        <div class="who h">hands</div>
+        <div class="wave" aria-hidden="true"><i style="height:12px"></i><i style="height:30px"></i><i style="height:22px"></i><i style="height:36px"></i><i style="height:14px"></i><i style="height:26px"></i><i style="height:18px"></i></div>
+        <q>api finished. Token refresh now retries five times, waiting longer each time. Two auth tests failed at first; it fixed them and they all pass. <mark>It wants to know whether to keep the old refresh endpoint.</mark></q>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 09 ─────────────────────────────────────────── -->
+<section class="scene">
+  <div class="num">09</div>
+  <div>
+    <h2>Dig in, or keep going</h2>
+    <p class="cap">The thing that summarized it still remembers it, so “that part” means something.</p>
+    <div class="branches">
+      <div class="branch alt">
+        <h3>Go deeper</h3>
+        <div class="you-say"><q>Why did the tests fail?</q><div class="who u">you</div></div>
+        <div class="hands-say"><div class="who h">hands</div><q>Both expected one try. They mocked the clock, so the backoff never ended…</q></div>
+      </div>
+      <div class="branch alt">
+        <h3>Answer it</h3>
+        <div class="you-say"><q>Tell it to drop the old endpoint.</q><div class="who u">you</div></div>
+        <div class="loopback">↺ a new draft — back to 04</div>
+      </div>
+      <div class="branch alt">
+        <h3>Steer it</h3>
+        <div class="you-say"><q>Stop api.</q> <div class="who u">you</div></div>
+        <div class="you-say" style="margin-top:8px"><q>Compact api.</q><div class="who u">you</div></div>
+        <div class="loopback">⎋ Escape, or a slash command, typed for you</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 10 ─────────────────────────────────────────── -->
+<section class="scene">
+  <div class="num">10</div>
+  <div>
+    <h2>Where it ends up</h2>
+    <p class="cap">The change is in your repo, you know what happened, and there's a record of everything hands did for you.</p>
+    <div class="ends">
+      <div class="end">
+        <div class="diff">
+<span class="dim">src/auth/middleware.py</span><br>
+<span class="d">- token = refresh(session)</span><br>
+<span class="a">+ token = retry(refresh, session,</span><br>
+<span class="a">+               tries=5, backoff=2.0)</span>
+        </div>
+        <h3>The work, done</h3>
+        <p>By the session, in the repo, as if you'd been at the keys.</p>
+      </div>
+      <div class="end">
+        <div class="tx">
+          <p class="u">Tell api to make token refresh retry…</p>
+          <p>Draft for api, reading “auth middleware” as…</p>
+          <p class="u">Send it.</p>
+          <p class="now">api finished. Token refresh now retries…</p>
+        </div>
+        <h3>The conversation</h3>
+        <p>On the phone's Call view, if you want to read it back later.</p>
+      </div>
+      <div class="end">
+        <div class="term" style="width:auto">
+<pre style="font-size:12px"><span class="dim">$</span> hands log
+<span class="dim">12:04:11</span> staged   api
+<span class="dim">12:04:19</span> sent     api
+<span class="dim">12:05:02</span> allowed  api  pytest
+<span class="dim">12:06:40</span> told     api  finished</pre>
+        </div>
+        <h3>A record</h3>
+        <p>Every thing hands did, one line each — so “did it send something I didn't say?” has an answer.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+</div>
+</body>
+</html>

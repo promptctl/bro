@@ -3,7 +3,6 @@ name: storyboard
 description: >-
   Show an end-to-end user and system flow in HTML using cropped UI snippets,
   automated steps in between, and minimal words.
-disable-model-invocation: true
 ---
 
 Use HTML to show the full end-to-end lifecycle of what we're discussing: where the user starts, what they see and input, what happens automatically in between, any key branches, and where things end up.
@@ -16,3 +15,5 @@ Show it with big pictures and little words, without withholding key details:
 - Make automated / behind-the-scenes steps clearly distinct from user-facing moments so human actions and system work never blur together.
 - Match the product's actual look if we're in a codebase; otherwise pick a visual direction and layout that fit the subject. Use your own taste and avoid lazy design.
 - Keep words terse and jargon-free—let the visuals carry the flow.
+
+`<x-arrow from="#a" to="#b">label</x-arrow>` draws an arrow between two elements, edge to edge, with its label beside the line, and `<g data-fit>` sizes an SVG group's rect to its contents. `python3 <this skill's folder>/draw/draw.py <page.html>` inlines them into the page; its `--help` lists the options.

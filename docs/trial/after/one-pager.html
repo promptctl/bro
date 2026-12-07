@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Let the HTML skills spend their effort on the idea</title>
+<style>
+/* Layout for page drafts. The block names (row, column, grid, card, arrow) are the
+   draft's whole layout vocabulary; everything else here is typography. A draft may
+   restyle colors by setting the custom properties below in its own <style>. */
+:root {
+  --bg: #f8f7f4;
+  --fg: #1c1c1e;
+  --muted: #6c6c70;
+  --line: #e2dfd8;
+  --card: #ffffff;
+  --accent: #2f6fde;
+  --gap: 1.25rem;
+  --radius: 14px;
+}
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font: 17px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+main { max-width: 1120px; margin: 0 auto; padding: 3.5rem 1.5rem 5rem; }
+
+/* Vertical rhythm: every container spaces its children the same way, so no block needs margins of its own. */
+main :where(h1, h2, h3, h4, p, ul, ol, pre, table, figure, blockquote, hr) { margin: 0; }
+:where(main, .card, .column, .row > *, .grid > *, li, blockquote) > * + * { margin-top: 0.75rem; }
+main > * + * { margin-top: var(--gap); }
+main > :is(h2, h3) { margin-top: 2.75rem; }
+
+h1 { font-size: clamp(2rem, 4vw, 2.9rem); line-height: 1.1; letter-spacing: -0.02em; }
+h2 { font-size: 1.6rem; line-height: 1.2; letter-spacing: -0.01em; }
+h3 { font-size: 1.15rem; line-height: 1.3; }
+h1 + p { font-size: 1.2rem; color: var(--muted); }
+a { color: var(--accent); }
+ul, ol { padding-left: 1.3rem; }
+li + li { margin-top: 0.3rem; }
+img, svg, video { max-width: 100%; height: auto; }
+hr { border: 0; border-top: 1px solid var(--line); }
+blockquote { border-left: 3px solid var(--accent); padding-left: 1rem; color: var(--muted); }
+code { font: 0.88em/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; background: rgb(0 0 0 / 0.05); padding: 0.1em 0.35em; border-radius: 5px; }
+pre { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem 1.2rem; overflow-x: auto; }
+pre code { background: none; padding: 0; }
+table { border-collapse: collapse; width: 100%; }
+th, td { text-align: left; padding: 0.55rem 0.8rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+
+/* row: side by side, wrapping instead of overlapping. Containers share the width equally;
+   anything else (a label, a chip, an image) keeps its own size, so a row also reads as a chain. */
+.row { display: flex; flex-wrap: wrap; gap: var(--gap); align-items: center; }
+.row > * { flex: 0 1 auto; min-width: 0; margin-top: 0; }
+.row > :is(.card, .column, .grid, .row, pre, table) { flex: 1 1 13rem; align-self: stretch; }
+
+/* column: stacked, evenly spaced. */
+.column { display: flex; flex-direction: column; gap: var(--gap); }
+.column > * { margin-top: 0; }
+
+/* grid: equal tiles that fill the width. */
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: var(--gap); }
+.grid > * { margin-top: 0; }
+
+/* card: one boxed unit. */
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 1.25rem 1.4rem;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 6px 18px rgb(0 0 0 / 0.04);
+}
+
+/* arrow: points down between stacked things, right between things in a row; its text is the label. */
+.arrow {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 0.15rem; color: var(--muted); font-size: 0.85rem; line-height: 1.3; text-align: center;
+}
+.arrow::before { content: "↓"; font-size: 1.9rem; line-height: 1; color: var(--accent); }
+.arrow > * { margin: 0; }
+.row > .arrow { flex: 0 0 auto; max-width: 9rem; align-self: center; }
+.row > .arrow::before { content: "→"; }
+
+@media (max-width: 720px) {
+  .row { flex-direction: column; }
+  .row > * { flex: 0 0 auto; }
+  .row > .arrow { max-width: none; }
+  .row > .arrow::before { content: "↓"; }
+}
+
+/* Mermaid diagrams sit on the page, not in a code box. */
+pre.mermaid { background: none; border: 0; padding: 0; text-align: center; }
+.mermaid svg { max-width: 100%; height: auto; }
+</style>
+</head>
+<body>
+<main>
+<style>
+  :root { --bad: #d0453a; --good: #1f8a5b; }
+  .kicker { font-size: .8rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+  .bad  { border-top: 4px solid var(--bad); }
+  .good { border-top: 4px solid var(--good); }
+  .tag  { font-size: .78rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+  .bad .tag  { color: var(--bad); }
+  .good .tag { color: var(--good); }
+  .glyph svg { display: block; width: 100%; max-width: 120px; margin: 0 auto .4rem; }
+  .glyph { text-align: center; }
+  .glyph p { color: var(--muted); font-size: .9rem; margin-top: .2rem; }
+  .glyph code { font-size: 1rem; color: var(--fg); }
+  .vocab { grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); }
+  .muted { color: var(--muted); }
+  .checks { list-style: none; padding-left: 0; }
+  .checks li::before { content: "☐ "; color: var(--accent); font-weight: 700; }
+  .step strong { display: block; font-size: .78rem; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+  .here { outline: 2px dashed var(--accent); outline-offset: 4px; }
+</style>
+<p class="kicker">Direction · early, for your reactions</p>
+<h1>Let the HTML skills spend their effort on the idea</h1>
+<p>Our <code>one-pager</code>, <code>storyboard</code> and <code>big-pics-little-words</code> skills each ask an agent for one HTML page. Today the agent also has to do the layout by hand. We want a small package to take that job.</p>
+<div class="row">
+<div class="card bad">
+<p><span class="tag">✕ Today</span></p>
+<svg viewBox="0 0 320 170" role="img" aria-label="A hand-placed page: boxes overlap, text spills out, an arrow points at nothing">
+  <rect x="1" y="1" width="318" height="168" rx="10" fill="#faf9f6" stroke="#e2dfd8"/>
+  <rect x="22" y="28" width="120" height="58" rx="8" fill="#e8eefb" stroke="#2f6fde"/>
+  <rect x="96" y="58" width="128" height="58" rx="8" fill="#fbe9e7" stroke="#d0453a" opacity=".92"/>
+  <text x="34" y="52" font-size="13" fill="#1c1c1e" font-family="system-ui">Step one does a</text>
+  <text x="108" y="84" font-size="13" fill="#1c1c1e" font-family="system-ui">Step two is longer than its box</text>
+  <rect x="200" y="122" width="100" height="36" rx="8" fill="#eef7f1" stroke="#1f8a5b"/>
+  <text x="212" y="145" font-size="13" fill="#1c1c1e" font-family="system-ui">Step three</text>
+  <path d="M142 40 C 210 20, 250 20, 290 34" fill="none" stroke="#6c6c70" stroke-width="2"/>
+  <path d="M290 34 l-9 -6 M290 34 l-10 4" stroke="#6c6c70" stroke-width="2"/>
+  <circle cx="120" cy="72" r="20" fill="none" stroke="#d0453a" stroke-width="2" stroke-dasharray="4 3"/>
+  <circle cx="292" cy="34" r="13" fill="none" stroke="#d0453a" stroke-width="2" stroke-dasharray="4 3"/>
+</svg>
+<p>The agent writes a whole stylesheet, sizes every box and draws every arrow. Effort goes to placement, and when it slips the reader gets <strong>overlapping boxes and arrows that point nowhere</strong>.</p>
+</div>
+<div class="card good">
+<p><span class="tag">✓ Direction</span></p>
+<svg viewBox="0 0 320 170" role="img" aria-label="A laid-out page: three even boxes in a row joined by arrows, two below">
+  <rect x="1" y="1" width="318" height="168" rx="10" fill="#faf9f6" stroke="#e2dfd8"/>
+  <rect x="20" y="24" width="76" height="52" rx="8" fill="#fff" stroke="#e2dfd8"/>
+  <rect x="122" y="24" width="76" height="52" rx="8" fill="#fff" stroke="#e2dfd8"/>
+  <rect x="224" y="24" width="76" height="52" rx="8" fill="#fff" stroke="#e2dfd8"/>
+  <path d="M100 50 h16 m-6 -5 l6 5 l-6 5" fill="none" stroke="#2f6fde" stroke-width="2"/>
+  <path d="M202 50 h16 m-6 -5 l6 5 l-6 5" fill="none" stroke="#2f6fde" stroke-width="2"/>
+  <rect x="32" y="40" width="52" height="6" rx="3" fill="#cfd8ea"/><rect x="32" y="52" width="38" height="6" rx="3" fill="#e2dfd8"/>
+  <rect x="134" y="40" width="52" height="6" rx="3" fill="#cfd8ea"/><rect x="134" y="52" width="38" height="6" rx="3" fill="#e2dfd8"/>
+  <rect x="236" y="40" width="52" height="6" rx="3" fill="#cfd8ea"/><rect x="236" y="52" width="38" height="6" rx="3" fill="#e2dfd8"/>
+  <rect x="20" y="96" width="134" height="52" rx="8" fill="#fff" stroke="#e2dfd8"/>
+  <rect x="166" y="96" width="134" height="52" rx="8" fill="#fff" stroke="#e2dfd8"/>
+  <rect x="32" y="112" width="96" height="6" rx="3" fill="#cfd8ea"/><rect x="32" y="124" width="70" height="6" rx="3" fill="#e2dfd8"/>
+  <rect x="178" y="112" width="96" height="6" rx="3" fill="#cfd8ea"/><rect x="178" y="124" width="70" height="6" rx="3" fill="#e2dfd8"/>
+</svg>
+<p>The agent writes <strong>what goes on the page</strong> and names a few blocks. A package does the placing, so nothing can overlap.</p>
+</div>
+</div>
+<h2>How it works</h2>
+<div class="row">
+<div class="card">
+<p><strong>1 · The agent writes a loose draft</strong></p>
+<pre><code># Why we cache
+::: row
+::: card
+Before: 2 s per page
+:::
+::: arrow
+cache
+:::
+::: card
+After: 80 ms
+:::
+:::
+</code></pre>
+<p class="muted">Mostly Markdown, or bare HTML.</p>
+</div>
+<div class="arrow">
+<p>rendered by the <code>page</code> package</p>
+</div>
+<div class="card">
+<p><strong>2 · Out comes one HTML file</strong></p>
+<svg viewBox="0 0 120 80" width="120" role="img" aria-label="A single HTML file">
+  <path d="M30 6 h44 l18 18 v50 a4 4 0 0 1 -4 4 h-58 a4 4 0 0 1 -4 -4 v-64 a4 4 0 0 1 4 -4z" fill="#fff" stroke="#2f6fde" stroke-width="2"/>
+  <path d="M74 6 v18 h18" fill="none" stroke="#2f6fde" stroke-width="2"/>
+  <text x="58" y="56" text-anchor="middle" font-size="13" font-weight="700" fill="#2f6fde" font-family="ui-monospace, Menlo, monospace">.html</text>
+</svg>
+<ul>
+<li>Opens offline: no outside links</li>
+<li>Layout stylesheet injected for you</li>
+<li>Diagram library inlined <strong>only</strong> if the page has a diagram</li>
+</ul>
+</div>
+</div>
+<h2>The whole layout vocabulary</h2>
+<div class="grid vocab">
+<div class="glyph">
+<p><svg viewBox="0 0 120 60"><rect x="4" y="14" width="32" height="32" rx="5" fill="#e8eefb" stroke="#2f6fde"/><rect x="44" y="14" width="32" height="32" rx="5" fill="#e8eefb" stroke="#2f6fde"/><rect x="84" y="14" width="32" height="32" rx="5" fill="#e8eefb" stroke="#2f6fde"/></svg></p>
+<p><code>row</code></p>
+<p>side by side; wraps on narrow screens</p>
+</div>
+<div class="glyph">
+<p><svg viewBox="0 0 120 60"><rect x="30" y="4" width="60" height="14" rx="4" fill="#e8eefb" stroke="#2f6fde"/><rect x="30" y="23" width="60" height="14" rx="4" fill="#e8eefb" stroke="#2f6fde"/><rect x="30" y="42" width="60" height="14" rx="4" fill="#e8eefb" stroke="#2f6fde"/></svg></p>
+<p><code>column</code></p>
+<p>stacked top to bottom</p>
+</div>
+<div class="glyph">
+<p><svg viewBox="0 0 120 60"><g fill="#e8eefb" stroke="#2f6fde"><rect x="14" y="4" width="28" height="24" rx="4"/><rect x="46" y="4" width="28" height="24" rx="4"/><rect x="78" y="4" width="28" height="24" rx="4"/><rect x="14" y="32" width="28" height="24" rx="4"/><rect x="46" y="32" width="28" height="24" rx="4"/><rect x="78" y="32" width="28" height="24" rx="4"/></g></svg></p>
+<p><code>grid</code></p>
+<p>equal tiles that fill the width</p>
+</div>
+<div class="glyph">
+<p><svg viewBox="0 0 120 60"><rect x="28" y="8" width="64" height="46" rx="8" fill="#e2dfd8" transform="translate(2 3)"/><rect x="28" y="6" width="64" height="46" rx="8" fill="#fff" stroke="#2f6fde"/><rect x="38" y="18" width="40" height="5" rx="2.5" fill="#2f6fde"/><rect x="38" y="29" width="44" height="5" rx="2.5" fill="#cfd8ea"/><rect x="38" y="39" width="30" height="5" rx="2.5" fill="#cfd8ea"/></svg></p>
+<p><code>card</code></p>
+<p>one boxed unit</p>
+</div>
+<div class="glyph">
+<p><svg viewBox="0 0 120 60"><path d="M18 30 h80 m-10 -9 l10 9 l-10 9" fill="none" stroke="#2f6fde" stroke-width="3"/><text x="58" y="20" text-anchor="middle" font-size="11" fill="#6c6c70" font-family="system-ui">label</text></svg></p>
+<p><code>arrow</code></p>
+<p>a connector, its text the label</p>
+</div>
+<div class="glyph">
+<p><svg viewBox="0 0 120 60"><g fill="#e8eefb" stroke="#2f6fde"><rect x="6" y="22" width="24" height="16" rx="3"/><path d="M54 14 l14 16 l-14 16 l-14 -16z"/><rect x="88" y="4" width="26" height="16" rx="3"/><rect x="88" y="40" width="26" height="16" rx="3"/></g><path d="M30 30 h10 M68 30 l20 -18 M68 30 l20 18" stroke="#2f6fde" fill="none"/></svg></p>
+<p><code>```mermaid</code></p>
+<p>anything that branches or loops</p>
+</div>
+</div>
+<p class="muted">Nothing fits? Write plain HTML. There is no schema and no required structure.</p>
+<h2>What stays the same</h2>
+<div class="grid">
+<div class="card">
+<p><strong>The agent still writes freely</strong></p>
+<p>The draft stays loose. The blocks are offered, never required.</p>
+</div>
+<div class="card">
+<p><strong>The skills stay a handful of lines</strong></p>
+<p>Their short guidance is why they work. We add <em>how to render</em>, not rules about what goes on the page.</p>
+</div>
+<div class="card">
+<p><strong>They work in any project</strong></p>
+<p>The render command points into the installed plugin, never at the current folder.</p>
+</div>
+</div>
+<h2>How we try it</h2>
+<div class="row">
+<div class="card step">
+<p><strong>Step 1</strong></p>
+<p>Make a few pages with the skills as they are today, e.g. a one-pager over the direction doc.</p>
+</div>
+<div class="arrow">
+</div>
+<div class="card step">
+<p><strong>Step 2</strong></p>
+<p>Build the package: a small Python package in this repo, run with <code>uv run</code>.</p>
+</div>
+<div class="arrow">
+</div>
+<div class="card step here">
+<p><strong>Step 3</strong></p>
+<p>Make the same pages with the changed skills. Compare side by side.</p>
+<p><em>This page is one of them.</em></p>
+</div>
+</div>
+<h2>We call it a success if</h2>
+<div class="card">
+<ul class="checks">
+<li>A fresh agent, given only the changed skill, makes a page with <b>no overlapping shapes</b> and <b>no hand-built positioning</b>.</li>
+<li>The page <b>opens offline as a single file</b>.</li>
+<li>The skill text is <b>still a handful of lines</b>.</li>
+</ul>
+</div>
+<p class="muted">Your first reaction is what we're after: does this make the idea on a page easier to see? Source: <code>docs/html-layout-direction.md</code>.</p></main>
+</body>
+</html>

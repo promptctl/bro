@@ -1,0 +1,714 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>lit — how it works</title>
+<style>
+  :root{
+    --paper:#f6f4ee; --card:#fffdf8; --ink:#1c2230; --soft:#5c6474; --line:#d9d4c7;
+    --blue:#2f6fdb; --blue-bg:#e6efff;
+    --amber:#c97a06; --amber-bg:#fff2da;
+    --green:#1f8a52; --green-bg:#e2f5ea;
+    --gray:#7a7f8a; --gray-bg:#eceae4;
+    --violet:#7445c9; --violet-bg:#efe8fc;
+    --teal:#0f8a8a; --teal-bg:#dff3f2;
+    --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);
+       font:17px/1.45 -apple-system, "SF Pro Text", "Helvetica Neue", Helvetica, Arial, sans-serif}
+  main{max-width:1180px;margin:0 auto;padding:56px 32px 96px}
+  code,.cmd{font-family:var(--mono);font-size:.86em}
+  .cmd{background:#1c2230;color:#f3efe4;padding:2px 7px;border-radius:5px;white-space:nowrap}
+  h1{font-size:64px;line-height:1;margin:0 0 10px;letter-spacing:-1.5px}
+  h1 .cmd{font-size:.8em;padding:2px 14px;border-radius:10px;vertical-align:6px}
+  .lede{font-size:24px;color:var(--soft);margin:0 0 22px;max-width:780px}
+  .pills{display:flex;gap:10px;flex-wrap:wrap}
+  .pill{background:var(--card);border:1px solid var(--line);border-radius:99px;padding:6px 14px;font-size:15px}
+  section{margin-top:88px}
+  .kicker{font-size:13px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--soft);margin-bottom:6px}
+  h2{font-size:36px;margin:0 0 6px;letter-spacing:-.5px}
+  .sub{color:var(--soft);margin:0 0 30px;max-width:760px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px}
+  small,.note{color:var(--soft);font-size:14px}
+
+  /* x-arrow look */
+  x-arrow{color:#8a8f99;stroke-width:2}
+  .lbl{font-size:13px;color:var(--soft);background:var(--paper);padding:1px 6px;border-radius:4px}
+  .lbl .cmd{font-size:12px}
+
+  /* ---------- 1. parts ---------- */
+  .parts{display:grid;grid-template-columns:170px 1fr 1fr 1fr 1.25fr;gap:0 64px;align-items:center;position:relative}
+  .who{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}
+  .who svg{width:74px;height:74px}
+  .layer{padding:18px 18px 16px;min-height:150px}
+  .layer h3{margin:0 0 4px;font-size:20px}
+  .layer .pkg{font-family:var(--mono);font-size:12px;color:var(--soft)}
+  .layer p{margin:8px 0 0;font-size:15px}
+  .layer.door{border:2px solid var(--ink)}
+  .db{display:flex;gap:14px;align-items:center;padding:16px}
+  .db svg{flex:none}
+  .band{grid-column:2 / 6;margin-top:26px;padding:12px 18px;background:var(--gray-bg);border-radius:12px;
+        display:flex;gap:18px;align-items:baseline;font-size:15px}
+  .band b{white-space:nowrap}
+  .side{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;margin-top:56px}
+  .side .card{padding:18px 18px 16px;border-top:5px solid}
+  .side h3{margin:0 0 6px;font-size:19px}
+  .side p{margin:0;font-size:15px}
+  .side .pkg{font-family:var(--mono);font-size:12px;color:var(--soft);display:block;margin-top:10px}
+
+  /* ---------- 2. where ---------- */
+  .where{display:grid;grid-template-columns:1.1fr 1fr;gap:40px;align-items:start}
+  .wt{display:flex;flex-direction:column;gap:22px}
+  .folder{display:flex;align-items:center;gap:12px;padding:12px 16px;width:250px}
+  .folder svg{flex:none}
+  .wtgrid{display:grid;grid-template-columns:260px 1fr;gap:0 90px;align-items:center}
+  .bigdb{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px}
+  .steps{counter-reset:s;display:flex;flex-direction:column;gap:12px}
+  .step{display:flex;gap:14px;align-items:center;padding:14px 16px}
+  .step::before{counter-increment:s;content:counter(s);flex:none;width:34px;height:34px;border-radius:50%;
+       background:var(--ink);color:#fff;display:grid;place-items:center;font-weight:700}
+  .step.last::before{background:var(--green)}
+
+  /* ---------- 3. life ---------- */
+  .life{position:relative;padding:8px 0 0}
+  .track{display:grid;grid-template-columns:150px 170px 1fr 150px;gap:0 54px;align-items:center}
+  .state{border-radius:16px;padding:16px;text-align:center;border:2px solid}
+  .state h3{margin:0;font-size:22px}
+  .state p{margin:6px 0 0;font-size:14px}
+  .s-new{background:var(--card);border-style:dashed;border-color:var(--gray)}
+  .s-open{background:var(--blue-bg);border-color:var(--blue)}
+  .s-closed{background:var(--green-bg);border-color:var(--green)}
+  .s-open h3{color:var(--blue)} .s-closed h3{color:var(--green)}
+  .inprog{background:var(--amber-bg);border:2px solid var(--amber);border-radius:18px;padding:14px 16px 16px}
+  .inprog > .head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px}
+  .inprog > .head h3{margin:0;color:var(--amber);font-size:22px}
+  .phases{display:grid;grid-template-columns:repeat(4,1fr);gap:0 34px}
+  .ph{background:var(--card);border:1px solid #e8c98f;border-radius:12px;padding:10px 10px 12px;text-align:center}
+  .ph h4{margin:0 0 4px;font-size:17px}
+  .ph p{margin:0;font-size:13px;color:var(--soft)}
+  .ph .ico{font-size:22px;display:block;margin-bottom:2px}
+  .exits{display:grid;grid-template-columns:1fr 1fr 1fr;gap:22px;margin-top:70px}
+  .exits .card{padding:16px 18px}
+  .exits h3{margin:0 0 6px;font-size:18px}
+  .exits p{margin:0;font-size:15px}
+  .tag{display:inline-block;font-family:var(--mono);font-size:12px;padding:1px 7px;border-radius:5px;background:var(--gray-bg);margin:2px 2px 0 0}
+
+  /* ---------- 4. epics ---------- */
+  .twocol{display:grid;grid-template-columns:1fr 1fr;gap:28px}
+  .epic{padding:18px;border:2px solid var(--violet);background:var(--violet-bg);border-radius:16px}
+  .epic h3{margin:0 0 12px;color:var(--violet);font-size:19px}
+  .kid{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:10px;padding:10px 12px;margin-top:10px;border:1px solid var(--line)}
+  .rank{flex:none;width:28px;height:28px;border-radius:7px;background:var(--violet);color:#fff;display:grid;place-items:center;font-weight:700;font-size:14px}
+  .kid.blocked{opacity:.7;border-style:dashed}
+  .kid .st{margin-left:auto;font-size:12px;font-family:var(--mono);color:var(--soft)}
+  .rules{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:14px}
+  .rules li{display:flex;gap:12px;align-items:flex-start;padding:14px 16px}
+  .rules li span.i{flex:none;font-size:22px;line-height:1}
+
+  /* ---------- 5. claims ---------- */
+  .claims{display:grid;grid-template-columns:1fr 1.1fr 1fr;gap:0 70px;align-items:center}
+  .checkout{padding:16px;text-align:center}
+  .checkout h3{margin:6px 0 2px;font-size:18px}
+  .lane{padding:16px;text-align:center;border:2px solid var(--teal);background:var(--teal-bg);border-radius:16px}
+  .lane h3{margin:0;color:var(--teal)}
+  .fresh{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:40px}
+  .fresh .card{padding:14px 16px;font-size:15px}
+  .fresh h4{margin:0 0 4px;font-size:16px}
+
+  /* ---------- 6. sync ---------- */
+  .sync{display:grid;grid-template-columns:1fr 1fr 1fr;gap:0 120px;align-items:center}
+  .node{padding:18px;text-align:center}
+  .node h3{margin:8px 0 2px;font-size:18px}
+  .node p{margin:0;font-size:14px;color:var(--soft)}
+  .hook{margin-top:40px;padding:16px 18px;display:flex;gap:16px;align-items:center}
+
+  /* ---------- 7. workflows ---------- */
+  .wf{display:grid;grid-template-columns:1fr 1.2fr;gap:36px;align-items:start}
+  .stack{display:flex;flex-direction:column;gap:10px}
+  .lay{padding:14px 16px;display:flex;justify-content:space-between;align-items:center;border-left:6px solid var(--ink)}
+  .lay:nth-child(2){border-left-color:#7d8596;margin:0 18px}
+  .lay:nth-child(3){border-left-color:#b9bec8;margin:0 36px}
+  .moments{display:flex;flex-wrap:wrap;gap:10px}
+  .moment{padding:10px 12px;font-size:14px;flex:1 1 46%}
+  .moment b{display:block;font-family:var(--mono);font-size:13px;margin-bottom:2px}
+
+  footer{margin-top:90px;color:var(--soft);font-size:14px;border-top:1px solid var(--line);padding-top:16px}
+</style>
+</head>
+<body>
+<main>
+
+<!-- ================= HERO ================= -->
+<header>
+  <div class="kicker">links-issue-tracker</div>
+  <h1><span class="cmd">lit</span> how it works</h1>
+  <p class="lede">An issue tracker that lives <b>inside your git repo</b>, built for AI agents to drive.</p>
+  <div class="pills">
+    <span class="pill">No server, no account</span>
+    <span class="pill">Every change is a database commit</span>
+    <span class="pill">Issues travel with the code</span>
+    <span class="pill">Commands print the next step</span>
+  </div>
+</header>
+
+<!-- ================= 1. PARTS ================= -->
+<section>
+  <div class="kicker">1 · The main parts</div>
+  <h2>One door in, one database at the back</h2>
+  <p class="sub">Nobody edits the database by hand. Every read and write goes through the <span class="cmd">lit</span> command.</p>
+
+  <div class="parts">
+    <div class="who" id="p-who">
+      <svg viewBox="0 0 80 80" aria-hidden="true">
+        <!-- person -->
+        <circle cx="24" cy="24" r="10" fill="#1c2230"/>
+        <path d="M6 62c0-12 8-20 18-20s18 8 18 20z" fill="#1c2230"/>
+        <!-- robot -->
+        <rect x="46" y="22" width="26" height="22" rx="5" fill="#2f6fdb"/>
+        <circle cx="54" cy="33" r="3" fill="#fff"/><circle cx="64" cy="33" r="3" fill="#fff"/>
+        <line x1="59" y1="14" x2="59" y2="22" stroke="#2f6fdb" stroke-width="3"/><circle cx="59" cy="13" r="3" fill="#2f6fdb"/>
+        <rect x="44" y="47" width="30" height="18" rx="5" fill="#2f6fdb"/>
+      </svg>
+      <b>You or an agent</b>
+      <small>in a terminal</small>
+    </div>
+
+    <div class="card layer door" id="p-cli">
+      <h3><span class="cmd">lit</span> command</h3>
+      <div class="pkg">cmd/lit · internal/cli</div>
+      <p>Reads your command, checks it, prints the result <b>and what to do next</b>.</p>
+    </div>
+
+    <div class="card layer" id="p-app">
+      <h3>App</h3>
+      <div class="pkg">internal/app</div>
+      <p>Finds this clone's workspace, opens storage, tracks who holds which work.</p>
+    </div>
+
+    <div class="card layer" id="p-engine">
+      <h3>Engine</h3>
+      <div class="pkg">internal/engine</div>
+      <p>The one place that picks which storage sits behind the workspace.</p>
+    </div>
+
+    <div class="card db" id="p-store">
+      <svg width="58" height="70" viewBox="0 0 58 70" aria-hidden="true">
+        <path d="M4 12v46c0 6 11 10 25 10s25-4 25-10V12" fill="#e2f5ea" stroke="#1f8a52" stroke-width="3"/>
+        <ellipse cx="29" cy="12" rx="25" ry="9" fill="#fff" stroke="#1f8a52" stroke-width="3"/>
+        <path d="M4 28c0 6 11 10 25 10s25-4 25-10M4 43c0 6 11 10 25 10s25-4 25-10" fill="none" stroke="#1f8a52" stroke-width="2"/>
+      </svg>
+      <div>
+        <h3 style="margin:0;font-size:20px">Store</h3>
+        <div class="pkg" style="font-family:var(--mono);font-size:12px;color:var(--soft)">internal/store</div>
+        <p style="margin:6px 0 0;font-size:15px">A <b>Dolt</b> database: SQL tables with git-style commits. Built into the binary.</p>
+      </div>
+    </div>
+
+    <div class="band"><b>Shared rules</b> <span><code>internal/model</code>: what an issue is, its states and phases, ranks, links. Every layer above speaks this.</span></div>
+  </div>
+
+  <x-arrow from="#p-who" to="#p-cli"></x-arrow>
+  <x-arrow from="#p-cli" to="#p-app"></x-arrow>
+  <x-arrow from="#p-app" to="#p-engine"></x-arrow>
+  <x-arrow from="#p-engine" to="#p-store"></x-arrow>
+
+  <div class="side">
+    <div class="card" style="border-top-color:var(--violet)">
+      <h3>Workflows</h3>
+      <p>Your own guidance text, printed into lit's output at set moments. Never blocks anything.</p>
+      <span class="pkg">internal/workflows · see §7</span>
+    </div>
+    <div class="card" style="border-top-color:var(--teal)">
+      <h3>Claims</h3>
+      <p>Which checkout is working on which part of the backlog, so two agents don't grab the same work.</p>
+      <span class="pkg">internal/claims · see §5</span>
+    </div>
+    <div class="card" style="border-top-color:var(--blue)">
+      <h3>Sync</h3>
+      <p>Copies the database through the git remotes you already have. Nothing extra to set up.</p>
+      <span class="pkg">lit sync · see §6</span>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 2. WHERE ================= -->
+<section>
+  <div class="kicker">2 · Where the issues live</div>
+  <h2>Inside <code>.git</code>, shared by every worktree</h2>
+  <p class="sub">The database sits at <code>$(git rev-parse --git-common-dir)/links/</code>. Every worktree of one clone sees the same issues, live.</p>
+
+  <div class="where">
+    <div class="wtgrid">
+      <div class="wt">
+        <div class="card folder" id="w-main">
+          <svg width="34" height="28" viewBox="0 0 34 28"><path d="M1 4h11l3 3h18v20H1z" fill="#e6efff" stroke="#2f6fdb" stroke-width="2"/></svg>
+          <div><b>main checkout</b><br><small>master</small></div>
+        </div>
+        <div class="card folder" id="w-a">
+          <svg width="34" height="28" viewBox="0 0 34 28"><path d="M1 4h11l3 3h18v20H1z" fill="#e6efff" stroke="#2f6fdb" stroke-width="2"/></svg>
+          <div><b>worktree A</b><br><small>agent 1's branch</small></div>
+        </div>
+        <div class="card folder" id="w-b">
+          <svg width="34" height="28" viewBox="0 0 34 28"><path d="M1 4h11l3 3h18v20H1z" fill="#e6efff" stroke="#2f6fdb" stroke-width="2"/></svg>
+          <div><b>worktree B</b><br><small>agent 2's branch</small></div>
+        </div>
+      </div>
+      <div class="bigdb" id="w-db">
+        <svg width="92" height="110" viewBox="0 0 58 70" aria-hidden="true">
+          <path d="M4 12v46c0 6 11 10 25 10s25-4 25-10V12" fill="#e2f5ea" stroke="#1f8a52" stroke-width="3"/>
+          <ellipse cx="29" cy="12" rx="25" ry="9" fill="#fff" stroke="#1f8a52" stroke-width="3"/>
+          <path d="M4 28c0 6 11 10 25 10s25-4 25-10M4 43c0 6 11 10 25 10s25-4 25-10" fill="none" stroke="#1f8a52" stroke-width="2"/>
+        </svg>
+        <b>one database</b>
+        <code>.git/links/</code>
+      </div>
+    </div>
+
+    <div>
+      <div class="kicker" style="margin-bottom:12px">Every write, step by step</div>
+      <div class="steps">
+        <div class="card step"><span>Check the input. Bad input is a clear error, never a guess.</span></div>
+        <div class="card step"><span>Change the rows in one transaction.</span></div>
+        <div class="card step"><span>Bump the workspace revision. A write based on an old revision is refused.</span></div>
+        <div class="card step last"><span><b>Commit</b>. The change is saved and its history is real version history.</span></div>
+      </div>
+    </div>
+  </div>
+  <x-arrow from="#w-main" to="#w-db"></x-arrow>
+  <x-arrow from="#w-a" to="#w-db"></x-arrow>
+  <x-arrow from="#w-b" to="#w-db"></x-arrow>
+</section>
+
+<!-- ================= 3. LIFE ================= -->
+<section>
+  <div class="kicker">3 · How an issue moves</div>
+  <h2>The life of a ticket</h2>
+  <p class="sub">Three states. While it's <b>in progress</b>, the ticket also records a <b>phase</b>, so anyone can see how far the work has got.</p>
+
+  <div class="life">
+    <div class="track">
+      <div class="state s-new" id="l-new">
+        <h3>idea</h3>
+        <p>filed with <span class="cmd">lit new</span><br>inside an epic</p>
+      </div>
+
+      <div class="state s-open" id="l-open">
+        <h3>open</h3>
+        <p>in the backlog,<br>ranked</p>
+        <p style="margin-top:8px"><span class="cmd">lit backlog</span><br><span class="cmd">lit next</span></p>
+      </div>
+
+      <div class="inprog" id="l-prog">
+        <div class="head"><h3>in progress</h3><small>move between phases with <span class="cmd">lit phase &lt;id&gt; --to …</span></small></div>
+        <div class="phases">
+          <div class="ph" id="ph-plan"><span class="ico">📝</span><h4>plan</h4><p>Write the plan on the ticket. Another agent may review it: advice, not a gate.</p></div>
+          <div class="ph" id="ph-impl"><span class="ico">⌨️</span><h4>impl</h4><p>Write the code. Open the PR.</p></div>
+          <div class="ph" id="ph-review"><span class="ico">🔍</span><h4>review</h4><p>The PR is being reviewed and fixed.</p></div>
+          <div class="ph" id="ph-merge"><span class="ico">🔀</span><h4>merge</h4><p>The merge is under way.</p></div>
+        </div>
+      </div>
+
+      <div class="state s-closed" id="l-closed">
+        <h3>closed</h3>
+        <p>done, kept in history</p>
+      </div>
+    </div>
+
+    <x-arrow from="#l-new" to="#l-open"></x-arrow>
+    <x-arrow from="#l-open" to="#l-prog"><span class="lbl"><span class="cmd">lit start</span></span></x-arrow>
+    <x-arrow from="#ph-plan" to="#ph-impl"></x-arrow>
+    <x-arrow from="#ph-impl" to="#ph-review"></x-arrow>
+    <x-arrow from="#ph-review" to="#ph-merge"></x-arrow>
+    <x-arrow from="#l-prog" to="#l-closed"><span class="lbl"><span class="cmd">lit done</span></span></x-arrow>
+
+    <div class="exits">
+      <div class="card">
+        <h3>⏸ Blocked</h3>
+        <p>"A <b>blocked-by</b> B" means A waits until B closes. <span class="cmd">lit next</span> won't hand out A until then.</p>
+      </div>
+      <div class="card">
+        <h3>✖ Closed without doing it</h3>
+        <p><span class="cmd">lit close --resolution …</span> from any state. You must say why:</p>
+        <span class="tag">duplicate</span><span class="tag">superseded</span><span class="tag">obsolete</span><span class="tag">wontfix</span>
+      </div>
+      <div class="card">
+        <h3>↩ Back to open</h3>
+        <p><span class="cmd">lit open</span> returns a ticket to the backlog. Reopening clears its resolution. Every move needs a reason and is kept in history.</p>
+      </div>
+    </div>
+  </div>
+  <p class="note" style="margin-top:22px"><span class="cmd">lit start</span> claims the ticket for you and puts it in <b>plan</b>. <span class="cmd">lit done</span> only works from in progress. At each step lit prints the next command to run.</p>
+</section>
+
+<!-- ================= 4. EPICS ================= -->
+<section>
+  <div class="kicker">4 · How tickets are organized</div>
+  <h2>Every ticket lives inside an epic</h2>
+  <p class="sub">An epic is a goal. Its tickets are the steps to it, in rank order.</p>
+
+  <div class="twocol">
+    <div class="epic">
+      <h3>◆ Epic: Launch the site</h3>
+      <div class="kid" id="k1"><span class="rank">1</span><span>Build the landing page</span><span class="st">in progress</span></div>
+      <div class="kid" id="k2"><span class="rank">2</span><span>Write the pricing copy</span><span class="st">open</span></div>
+      <div class="kid blocked" id="k3"><span class="rank">3</span><span>Announce the launch</span><span class="st">blocked</span></div>
+      <x-arrow from="#k3" to="#k1" bend="-60"><span class="lbl">blocked-by</span></x-arrow>
+    </div>
+    <ul class="rules">
+      <li class="card"><span class="i">🏠</span><span><b>No orphans.</b> A task, bug, feature or chore always has an epic as its parent. Only an epic can sit at the top.</span></li>
+      <li class="card"><span class="i">↕️</span><span><b>Rank</b> sets the pull order. A ticket ranks against its siblings, not against other epics.</span></li>
+      <li class="card"><span class="i">🔗</span><span><b>Links</b>: <code>blocked-by</code>, <code>related-to</code>, and <code>parent-child</code>.</span></li>
+    </ul>
+  </div>
+</section>
+
+<!-- ================= 5. CLAIMS ================= -->
+<section>
+  <div class="kicker">5 · Many agents at once</div>
+  <h2>Claims stop two agents grabbing the same work</h2>
+  <p class="sub"><span class="cmd">lit start</span> claims a ticket's lane for your checkout. <span class="cmd">lit next</span> checks claims before rank.</p>
+
+  <div class="claims">
+    <div class="card checkout" id="c-a">
+      <svg width="46" height="38" viewBox="0 0 34 28"><path d="M1 4h11l3 3h18v20H1z" fill="#dff3f2" stroke="#0f8a8a" stroke-width="2"/></svg>
+      <h3>Checkout A</h3><small>holds the lane</small>
+    </div>
+    <div class="lane" id="c-lane">
+      <h3>Lane: “Launch the site”</h3>
+      <p style="margin:6px 0 0;font-size:14px">claimed by A</p>
+    </div>
+    <div class="card checkout" id="c-b">
+      <svg width="46" height="38" viewBox="0 0 34 28"><path d="M1 4h11l3 3h18v20H1z" fill="#e6efff" stroke="#2f6fdb" stroke-width="2"/></svg>
+      <h3>Checkout B</h3><small>runs <span class="cmd">lit next</span></small>
+    </div>
+  </div>
+  <x-arrow from="#c-a" to="#c-lane"><span class="lbl">owns</span></x-arrow>
+  <x-arrow from="#c-b" to="#c-lane" style="stroke-dasharray:6 5"><span class="lbl">skips it</span></x-arrow>
+
+  <div class="fresh">
+    <div class="card"><h4>🟢 Fresh claim</h4>B is sent elsewhere. To take it anyway, B must say so: <span class="cmd">lit start --take</span>.</div>
+    <div class="card"><h4>⚪ Stale claim</h4>A went quiet. B can take the lane, and lit tells B who held it and how far they got.</div>
+  </div>
+</section>
+
+<!-- ================= 6. SYNC ================= -->
+<section>
+  <div class="kicker">6 · Sharing with the team</div>
+  <h2>Sync rides on your git remotes</h2>
+  <p class="sub">Remotes come from <code>git remote -v</code>. There is nothing else to configure.</p>
+
+  <div class="sync">
+    <div class="card node" id="s-me">
+      <svg width="52" height="62" viewBox="0 0 58 70"><path d="M4 12v46c0 6 11 10 25 10s25-4 25-10V12" fill="#e2f5ea" stroke="#1f8a52" stroke-width="3"/><ellipse cx="29" cy="12" rx="25" ry="9" fill="#fff" stroke="#1f8a52" stroke-width="3"/></svg>
+      <h3>Your clone</h3><p>its own database</p>
+    </div>
+    <div class="card node" id="s-remote">
+      <svg width="62" height="62" viewBox="0 0 24 24" aria-label="git remote"><path fill="#1c2230" d="M12 .3a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 0-.8.4-1.3.7-1.6-2.7-.3-5.5-1.3-5.5-6 0-1.2.5-2.3 1.3-3.1-.2-.4-.6-1.6 0-3.2 0 0 1-.3 3.4 1.2a11.5 11.5 0 0 1 6 0c2.3-1.5 3.3-1.2 3.3-1.2.6 1.6.2 2.8.1 3.2.8.8 1.3 1.9 1.3 3.2 0 4.6-2.8 5.6-5.5 5.9.5.4.9 1.1.9 2.2v3.3c0 .3.1.7.8.6A12 12 0 0 0 12 .3"/></svg>
+      <h3>Git remote</h3><p>e.g. GitHub, where the code already goes</p>
+    </div>
+    <div class="card node" id="s-them">
+      <svg width="52" height="62" viewBox="0 0 58 70"><path d="M4 12v46c0 6 11 10 25 10s25-4 25-10V12" fill="#e2f5ea" stroke="#1f8a52" stroke-width="3"/><ellipse cx="29" cy="12" rx="25" ry="9" fill="#fff" stroke="#1f8a52" stroke-width="3"/></svg>
+      <h3>A teammate's clone</h3><p>its own database</p>
+    </div>
+  </div>
+  <x-arrow from="#s-me" to="#s-remote" heads="both"><span class="lbl"><span class="cmd">lit sync push / pull</span></span></x-arrow>
+  <x-arrow from="#s-remote" to="#s-them" heads="both"><span class="lbl"><span class="cmd">lit sync push / pull</span></span></x-arrow>
+
+  <div class="card hook">
+    <span style="font-size:28px">🪝</span>
+    <span><span class="cmd">lit hooks install</span> adds a pre-push hook: each <span class="cmd">git push</span> also tries a <span class="cmd">lit sync push</span>. If the sync fails it warns you, but <b>the git push still goes through</b>.</span>
+  </div>
+</section>
+
+<!-- ================= 7. WORKFLOWS ================= -->
+<section>
+  <div class="kicker">7 · Guidance at the right moment</div>
+  <h2>Workflows: notes lit prints for you</h2>
+  <p class="sub">A workflow is a markdown file. Its header says <b>when</b> (e.g. a ticket entering <code>plan</code>). Its body is the text lit adds to its output then. It only adds text; it never blocks.</p>
+
+  <div class="wf">
+    <div>
+      <div class="kicker" style="margin-bottom:12px">Where they come from · the top one wins</div>
+      <div class="stack">
+        <div class="card lay"><b>This repo</b><code>.lit/workflows/</code></div>
+        <div class="card lay"><b>Your own config</b><code>workflows/</code></div>
+        <div class="card lay"><b>Built into lit</b><small>the defaults</small></div>
+      </div>
+      <p class="note" style="margin-top:12px">Same id in two places? The higher one replaces the lower one whole. See them all with <span class="cmd">lit workflows</span>.</p>
+    </div>
+    <div>
+      <div class="kicker" style="margin-bottom:12px">What ships built in</div>
+      <div class="moments">
+        <div class="card moment"><b>enter plan</b>Plan it, then run <code>lit phase --to impl</code>.</div>
+        <div class="card moment"><b>enter impl</b>When the PR opens, run <code>--to review</code>.</div>
+        <div class="card moment"><b>enter review</b>When merging starts, run <code>--to merge</code>.</div>
+        <div class="card moment"><b>enter merge</b>Once merged, run <code>lit done</code>.</div>
+        <div class="card moment" style="flex-basis:100%"><b>enter closed</b>Note what the next agent needs; file follow-ups with <code>lit followup</code>.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>Drawn from the repo's README, <code>docs/</code>, <code>lit workflows</code>, <code>lit quickstart</code>, and <code>internal/model/phase.go</code> on master, 2026-12-07.</footer>
+</main>
+<script id="bro-draw">
+// bro draw: arrows that attach to the elements they connect, and SVG boxes that fit their contents.
+//
+//   <x-arrow from="#a" to="#b">label</x-arrow>
+//     Draws an arrow from the edge of #a to the edge of #b, wherever the two sit on the page.
+//     bend="40"          prefer a curve 40px to the left of the direction of travel (negative: to the right)
+//                        The arrow takes the curve nearest its bend (default: straight) that crosses no other
+//                        element, or the one that crosses fewest.
+//     heads="both|none"  arrowheads at both ends, or none (default: at the end only)
+//     The line takes `color`, `stroke-width` and `stroke-dasharray` from CSS; the label is any HTML.
+//
+//   <g data-fit="12"> <rect/> ...contents... </g>
+//     Sizes the group's rect to wrap the rest of the group, with the given padding (default 10).
+(() => {
+  const SVG = "http://www.w3.org/2000/svg";
+  const GAP = 6; // space between an arrow's end and the element it touches
+
+  const style = document.createElement("style");
+  style.textContent = `
+:where(x-arrow) { stroke-width: 1.75px; font-size: 0.8em; line-height: 1.25; }
+x-arrow { position: absolute; left: 0; top: 0; width: 0; height: 0; overflow: visible; pointer-events: none; display: block; }
+x-arrow > svg { position: absolute; left: 0; top: 0; overflow: visible; }
+x-arrow > .x-arrow-label { position: absolute; width: max-content; max-width: 16em; text-align: center;
+  padding: 1px 5px; border-radius: 4px; transform: translate(-50%, -50%); overflow-wrap: anywhere; box-sizing: border-box; }
+x-arrow > .x-arrow-label:empty { display: none; }
+x-arrow.x-arrow-broken > .x-arrow-label { transform: none; color: #b00020; background: #ffe9ec; font: 12px/1.4 ui-monospace, monospace; }
+`;
+  document.head.append(style);
+
+  // The nearest opaque background behind an element, so a label can sit on the line without the line showing through.
+  function backdrop(el) {
+    for (let node = el; node instanceof Element; node = node.parentElement) {
+      const color = getComputedStyle(node).backgroundColor;
+      if (color && !/rgba\(.*,\s*0\)$|transparent/.test(color)) return color;
+    }
+    return "white";
+  }
+
+  function setup(arrow) {
+    const label = document.createElement("span");
+    label.className = "x-arrow-label";
+    label.append(...arrow.childNodes);
+    const svg = document.createElementNS(SVG, "svg");
+    svg.setAttribute("width", "1");
+    svg.setAttribute("height", "1");
+    const line = document.createElementNS(SVG, "path");
+    line.setAttribute("fill", "none");
+    line.setAttribute("stroke", "currentColor");
+    const heads = document.createElementNS(SVG, "path");
+    heads.setAttribute("fill", "currentColor");
+    heads.setAttribute("stroke", "none");
+    svg.append(line, heads);
+    arrow.append(svg, label);
+    label.style.background = backdrop(arrow.parentElement);
+    return { arrow, label, line, heads };
+  }
+
+  // A target's box in the arrow's coordinates. The arrow sits at its containing block's origin,
+  // so its own position is the origin every other point is measured from.
+  function shapeOf(el, origin) {
+    const r = el.getBoundingClientRect();
+    const radius = getComputedStyle(el).borderTopLeftRadius || "0px";
+    const round =
+      el instanceof SVGCircleElement || el instanceof SVGEllipseElement ||
+      (radius.endsWith("%") ? parseFloat(radius) >= 50 : Math.abs(r.width - r.height) < 2 && parseFloat(radius) >= r.width / 2 - 1);
+    return { cx: r.left + r.width / 2 - origin.left, cy: r.top + r.height / 2 - origin.top, hw: r.width / 2, hh: r.height / 2, round };
+  }
+
+  // Where a ray from the shape's centre, heading along (dx, dy), leaves the shape - then GAP further out.
+  function edge(s, dx, dy) {
+    const len = Math.hypot(dx, dy) || 1;
+    const ux = dx / len, uy = dy / len;
+    const t = s.round
+      ? 1 / Math.hypot(ux / s.hw, uy / s.hh)
+      : Math.min(ux ? s.hw / Math.abs(ux) : Infinity, uy ? s.hh / Math.abs(uy) : Infinity);
+    return { x: s.cx + ux * (t + GAP), y: s.cy + uy * (t + GAP) };
+  }
+
+  // A filled arrowhead with its tip at `tip`, pointing along (ux, uy).
+  function head(tip, ux, uy, size) {
+    const bx = tip.x - ux * size, by = tip.y - uy * size, w = size * 0.42;
+    return `M${tip.x},${tip.y} L${bx - uy * w},${by + ux * w} L${bx + uy * w},${by - ux * w} Z`;
+  }
+
+  // The part of the quadratic curve p0-c-p2 between parameters t0 and t1, as a quadratic of its own (blossoming),
+  // so a trimmed line still lies exactly on the curve the arrow describes.
+  function segment(p0, c, p2, t0, t1) {
+    const at = (t) => ({
+      x: (1 - t) ** 2 * p0.x + 2 * (1 - t) * t * c.x + t ** 2 * p2.x,
+      y: (1 - t) ** 2 * p0.y + 2 * (1 - t) * t * c.y + t ** 2 * p2.y,
+    });
+    const k0 = (1 - t0) * (1 - t1), k1 = (1 - t0) * t1 + t0 * (1 - t1), k2 = t0 * t1;
+    const s = at(t0), e = at(t1);
+    return `M${s.x},${s.y} Q${k0 * p0.x + k1 * c.x + k2 * p2.x},${k0 * p0.y + k1 * c.y + k2 * p2.y} ${e.x},${e.y}`;
+  }
+
+  function unit(dx, dy) {
+    const len = Math.hypot(dx, dy) || 1;
+    return [dx / len, dy / len];
+  }
+
+  function broken(a, message) {
+    a.arrow.classList.add("x-arrow-broken");
+    a.label.textContent = `x-arrow: ${message}`;
+    a.line.setAttribute("d", "");
+    a.heads.setAttribute("d", "");
+    console.error(`x-arrow: ${message}`, a.arrow);
+  }
+
+  function target(a, name) {
+    const selector = a.arrow.getAttribute(name);
+    try {
+      return document.querySelector(selector) ?? `nothing matches ${name}="${selector}"`;
+    } catch {
+      return `${name}="${selector}" is not a CSS selector`;
+    }
+  }
+
+  // The curve between two shapes for a bend: its ends on the shapes' edges and its control point.
+  function curve(sa, sb, bend) {
+    // The left normal of the centre line: up for a left-to-right arrow. A positive bend bulges this way.
+    const [ux, uy] = unit(sb.cx - sa.cx, sb.cy - sa.cy);
+    const nx = uy, ny = -ux;
+    // A quadratic curve's apex sits halfway to its control point, so the control point is 2 * bend out.
+    const guide = { x: (sa.cx + sb.cx) / 2 + nx * 2 * bend, y: (sa.cy + sb.cy) / 2 + ny * 2 * bend };
+    const start = edge(sa, guide.x - sa.cx, guide.y - sa.cy);
+    const end = edge(sb, guide.x - sb.cx, guide.y - sb.cy);
+    return { start, end, ctrl: { x: (start.x + end.x) / 2 + nx * 2 * bend, y: (start.y + end.y) / 2 + ny * 2 * bend } };
+  }
+
+  // How many of the blocking elements the curve passes through, sampled along its length.
+  function crossings({ start, end, ctrl }, origin, blocking) {
+    const hit = new Set();
+    for (let i = 1; i < 32; i++) {
+      const t = i / 32;
+      const x = origin.left + (1 - t) ** 2 * start.x + 2 * (1 - t) * t * ctrl.x + t ** 2 * end.x;
+      const y = origin.top + (1 - t) ** 2 * start.y + 2 * (1 - t) * t * ctrl.y + t ** 2 * end.y;
+      for (const o of blocking) {
+        if (x > o.rect.left + 2 && x < o.rect.right - 2 && y > o.rect.top + 2 && y < o.rect.bottom - 2) hit.add(o.el);
+      }
+    }
+    return hit.size;
+  }
+
+  function place(a) {
+    const from = target(a, "from"), to = target(a, "to");
+    for (const end of [from, to]) if (typeof end === "string") return broken(a, end);
+    const heads = a.arrow.getAttribute("heads") ?? "end";
+    if (!["end", "both", "none"].includes(heads)) return broken(a, `heads="${heads}" must be end, both or none`);
+    const given = a.arrow.getAttribute("bend");
+    if (given !== null && Number.isNaN(Number(given))) return broken(a, `bend="${given}" is not a number`);
+
+    const origin = a.arrow.getBoundingClientRect();
+    const sa = shapeOf(from, origin), sb = shapeOf(to, origin);
+    // What the line must not cross: other elements and labels, but not the two ends, what they hold, or what holds them.
+    const blocking = obstacles.filter((o) => o.owner !== a.arrow && !o.el.contains(from) && !o.el.contains(to) &&
+      !o.el.contains(a.arrow) && !from.contains(o.el) && !to.contains(o.el));
+    // The candidates run from the preferred bend to wider curves on alternating sides; the arrow takes the first that
+    // crosses nothing, or the one crossing least.
+    const preferred = Number(given ?? 0);
+    const bends = [0, 30, -30, 60, -60, 100, -100, 150, -150].map((offset) => preferred + offset);
+    const routes = bends.map((bend) => ({ bend, ...curve(sa, sb, bend) }))
+      .map((route) => ({ ...route, crossings: crossings(route, origin, blocking) }));
+    const { bend, start, end, ctrl } = routes.find((r) => r.crossings === 0) ??
+      routes.reduce((best, r) => (r.crossings < best.crossings ? r : best));
+
+    const size = 5 + 2.5 * parseFloat(getComputedStyle(a.arrow).strokeWidth || "1.75");
+    // The line stops under each arrowhead's base; the trim is a share of the curve's length (chord-and-polygon estimate).
+    const length = (Math.hypot(end.x - start.x, end.y - start.y) + Math.hypot(ctrl.x - start.x, ctrl.y - start.y) + Math.hypot(end.x - ctrl.x, end.y - ctrl.y)) / 2;
+    const trim = Math.min(0.45, (size * 0.8) / length);
+    const endHead = heads === "none" ? "" : head(end, ...unit(end.x - ctrl.x, end.y - ctrl.y), size);
+    const startHead = heads === "both" ? head(start, ...unit(start.x - ctrl.x, start.y - ctrl.y), size) : "";
+    a.line.setAttribute("d", segment(start, ctrl, end, startHead ? trim : 0, endHead ? 1 - trim : 1));
+    a.heads.setAttribute("d", `${endHead} ${startHead}`.trim());
+
+    // The label sits beside the curve, clear of the line by its own half-size. It tries the middle first, on the outer
+    // side of the bend and then the inner, then points further along; it takes the first spot that covers no other
+    // element or label, or the spot that covers least.
+    const [cx, cy] = unit(end.x - start.x, end.y - start.y);
+    // A label along a mostly horizontal line wraps to the line's length, so it stays between the two ends.
+    const chord = Math.hypot(end.x - start.x, end.y - start.y);
+    // It never wraps narrower than its longest word, so words stay whole, unless that word is longer than 8em (a URL, say).
+    a.label.style.maxWidth = "";
+    a.label.style.overflowWrap = "normal";
+    a.label.style.width = "min-content";
+    const word = Math.min(a.label.offsetWidth, 8 * parseFloat(getComputedStyle(a.label).fontSize));
+    a.label.style.overflowWrap = a.label.style.width = "";
+    a.label.style.maxWidth = Math.abs(cx) > 0.7 ? `${Math.max(chord - 8, word)}px` : "";
+    const w = a.label.offsetWidth, h = a.label.offsetHeight;
+    const outer = bend < 0 ? -1 : 1;
+    const spots = [0.5, 0.35, 0.65, 0.25, 0.75].flatMap((t) => [outer, -outer].map((side) => {
+      const px = (1 - t) ** 2 * start.x + 2 * (1 - t) * t * ctrl.x + t ** 2 * end.x;
+      const py = (1 - t) ** 2 * start.y + 2 * (1 - t) * t * ctrl.y + t ** 2 * end.y;
+      const [tx, ty] = unit((1 - t) * (ctrl.x - start.x) + t * (end.x - ctrl.x), (1 - t) * (ctrl.y - start.y) + t * (end.y - ctrl.y));
+      const lx = ty * side, ly = -tx * side;
+      const clear = Math.abs(lx) * w / 2 + Math.abs(ly) * h / 2 + 3;
+      return { x: px + lx * clear, y: py + ly * clear };
+    }));
+    const covered = (spot) => {
+      const box = { left: origin.left + spot.x - w / 2, top: origin.top + spot.y - h / 2, right: origin.left + spot.x + w / 2, bottom: origin.top + spot.y + h / 2 };
+      return obstacles
+        .filter((o) => o.owner !== a.arrow && !o.el.contains(from) && !o.el.contains(to) && !o.el.contains(a.arrow))
+        .reduce((area, o) => area + overlap(o.rect, box), 0);
+    };
+    const scored = spots.map((spot) => ({ spot, area: covered(spot) }));
+    const { spot } = scored.find((s) => s.area === 0) ?? scored.reduce((best, s) => (s.area < best.area ? s : best));
+    a.label.style.left = `${spot.x}px`;
+    a.label.style.top = `${spot.y}px`;
+    obstacles.push({ el: a.label, owner: a.arrow, rect: a.label.getBoundingClientRect() });
+  }
+
+  // The area two boxes share.
+  function overlap(r, s) {
+    return Math.max(0, Math.min(r.right, s.right) - Math.max(r.left, s.left)) * Math.max(0, Math.min(r.bottom, s.bottom) - Math.max(r.top, s.top));
+  }
+
+  // Everything a label could cover: every element with an area, outside the arrows themselves. Placed labels join as they land.
+  let obstacles = [];
+  function survey() {
+    obstacles = [...document.body.querySelectorAll("*")]
+      .filter((el) => !el.closest("x-arrow") && !(el instanceof HTMLScriptElement) && !(el instanceof HTMLStyleElement))
+      .map((el) => ({ el, owner: null, rect: el.getBoundingClientRect() }))
+      .filter((o) => o.rect.width > 0 && o.rect.height > 0);
+  }
+
+  function fit(g) {
+    const rect = g.querySelector(":scope > rect");
+    if (!rect) return console.error("data-fit: the group has no rect child to size", g);
+    const pad = g.dataset.fit === "" ? 10 : Number(g.dataset.fit);
+    const boxes = [...g.children].filter((c) => c !== rect && c instanceof SVGGraphicsElement).map((c) => c.getBBox());
+    if (boxes.length === 0) return console.error("data-fit: the group has nothing besides its rect to wrap", g);
+    const x = Math.min(...boxes.map((b) => b.x)), y = Math.min(...boxes.map((b) => b.y));
+    const right = Math.max(...boxes.map((b) => b.x + b.width)), bottom = Math.max(...boxes.map((b) => b.y + b.height));
+    rect.setAttribute("x", x - pad);
+    rect.setAttribute("y", y - pad);
+    rect.setAttribute("width", right - x + 2 * pad);
+    rect.setAttribute("height", bottom - y + 2 * pad);
+  }
+
+  const arrows = [...document.querySelectorAll("x-arrow")].map(setup);
+  function draw() {
+    document.querySelectorAll("g[data-fit]").forEach(fit);
+    survey();
+    arrows.forEach(place);
+  }
+  let frame = 0;
+  function redraw() {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(draw);
+  }
+  draw();
+  addEventListener("load", redraw);
+  addEventListener("resize", redraw);
+  document.fonts.ready.then(redraw);
+  new ResizeObserver(redraw).observe(document.body);
+})();
+</script>
+</body>
+</html>
