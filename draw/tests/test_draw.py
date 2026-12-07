@@ -51,6 +51,21 @@ def test_inline_refuses_a_page_whose_old_toolkit_block_never_ends():
         inline(f"<html><body>{TAG}old\n</body></html>", "JS")
 
 
+def test_draw_leaves_a_page_it_refuses_exactly_as_it_was(tmp_path):
+    page = tmp_path / "page.html"
+    original = f"<html><body>{TAG}old\n</body></html>".encode()
+    page.write_bytes(original)
+    run = subprocess.run([sys.executable, str(DRAW), str(page)], capture_output=True, text=True)
+    assert run.returncode != 0 and "no </script>" in run.stderr
+    assert page.read_bytes() == original
+    assert [p.name for p in tmp_path.iterdir()] == ["page.html"]
+
+
+def test_inline_leaves_a_toolkit_block_inside_a_template_alone():
+    page = f"<html><body><template>{TAG}KEEP</script></template><p>x</p></body></html>"
+    assert f"<template>{TAG}KEEP</script></template>" in inline(page, "JS")
+
+
 def test_inline_refuses_a_script_that_would_end_its_own_element():
     with pytest.raises(ValueError, match="</script"):
         inline("<body></body>", "const s = '</SCRIPT>';")

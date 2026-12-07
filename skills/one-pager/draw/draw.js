@@ -219,6 +219,7 @@ svg { position: absolute; left: 0; top: 0; overflow: visible; }
   function frameOf(arrow, svg) {
     if (!arrow.checkVisibility()) return { kind: "hidden" }; // display: none on the arrow or above it
     const m = svg.getScreenCTM();
+    if (m.a * m.d - m.b * m.c === 0) return { kind: "hidden" }; // scaled to nothing: no point on screen maps back
     const through = (matrix) => (p) => {
       const q = new DOMPoint(p.x, p.y).matrixTransform(matrix);
       return { x: q.x, y: q.y };
@@ -491,7 +492,15 @@ svg { position: absolute; left: 0; top: 0; overflow: visible; }
     const placed = []; // client boxes of the labels drawn so far
     const lines = []; // client polylines of the lines drawn so far
     for (const arrow of document.querySelectorAll("x-arrow")) {
-      const p = plan(partsOf.get(arrow), elements, placed);
+      // [LAW:no-silent-failure] an arrow whose planning throws is shown broken with the error, and the rest still draw
+      const parts = partsOf.get(arrow);
+      const p = (() => {
+        try {
+          return plan(parts, elements, placed);
+        } catch (error) {
+          return { kind: "broken", parts, problem: `drawing failed: ${error.message}` };
+        }
+      })();
       DRAWERS[p.kind](p, elements, lines, placed);
     }
     watch.takeRecords(); // the draw's own changes to the page are not changes to redraw for

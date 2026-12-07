@@ -4,6 +4,7 @@ python3 runs it from wherever the skill was installed."""
 
 import argparse
 import itertools
+import os
 import re
 from html.parser import HTMLParser
 from pathlib import Path
@@ -36,7 +37,7 @@ class _Landmarks(HTMLParser):
 
     def handle_starttag(self, tag, attrs):
         self._templates += tag == "template"
-        if tag == "script" and ("id", "bro-draw") in attrs:
+        if tag == "script" and ("id", "bro-draw") in attrs and self._templates == 0:
             self._block_start = self._offset()
 
     def handle_endtag(self, tag):
@@ -83,9 +84,13 @@ def main() -> None:
     page = parser.parse_args().page
     # newline="" keeps the page's own line endings, so the toolkit block is the only change
     with open(page, encoding="utf-8", newline="") as f:
-        text = f.read()
-    with open(page, "w", encoding="utf-8", newline="") as f:
-        f.write(inline(text, script))
+        updated = inline(f.read(), script)
+    # [LAW:no-silent-failure] the page is replaced only by a finished result, in one step: a refusal or a crash part
+    # way through leaves it as it was
+    staged = page.with_name(f".{page.name}.draw")
+    with open(staged, "w", encoding="utf-8", newline="") as f:
+        f.write(updated)
+    os.replace(staged, page)
     print(page.resolve())
 
 
